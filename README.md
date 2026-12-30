@@ -4,6 +4,9 @@ This early WinUI 3 rewrite targets Windows x64 and .NET 10. The desktop
 shell selects a file and displays its name and path. It does not parse,
 modify, or migrate settings from version 1.5.1.
 
+See the [2.0 architecture and implementation plan](docs/architecture.md)
+and the [1.5.1 compatibility baseline](docs/legacy-1.5.1.md).
+
 ## Build and run
 
 Use a Windows x64 machine with the .NET 10 SDK and access to NuGet.org
