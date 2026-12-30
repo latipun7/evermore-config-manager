@@ -1,0 +1,51 @@
+﻿# Regression guide
+
+Run commands from the repository root. Use disposable data for file workflows.
+A normal build requires the dependencies described in the root README.
+
+## Test-first workflow
+
+1. Reproduce a bug or specify a new behavior with a focused test. Run it and
+   check the failure message. Fix setup errors before changing production code.
+2. Implement the behavior. Run the same test and verify it passes.
+3. Refactor and run the suites below. Retain regression cases alongside the feature.
+   For UI behavior, pair a test of the underlying logic with an observable UI
+   assertion where possible. Record the remaining manual checks.
+
+## Commands
+
+```powershell
+dotnet run --project tests/Smoke
+dotnet build Evermore.ConfigManager.slnx --no-restore
+dotnet run --project tests/Smoke --no-build -- --desktop src/Desktop/bin/Debug/net10.0-windows10.0.22621.0/win-x64/Evermore.ConfigManager.exe
+.\tests\DesktopNavigation.ps1
+```
+
+The last command requires an interactive Windows session. It starts a separate
+window, allows the normal read-only startup scan, checks navigation and closes
+only that window. Pass `-KeepOpen` to review the build or `-Executable` for a
+different output path. Close the game before running restore and save tests
+because the live process guard applies even to disposable files.
+
+## Coverage
+
+| Suite | Regression checks |
+| --- | --- |
+| Smoke/CharacterTests.cs | Printable and escaped text, all ASCII characters, Unicode, keys, editor formatting, actual file writes, ZIP export, audit and both changelog sources |
+| Smoke/AuditTests.cs | ZIP and live discovery, unsafe inputs, report privacy, optional desktop CLI |
+| Smoke/PrivacyTests.cs | Sensitive settings, review decisions, custom exclusions and legacy settings |
+| Smoke/ArchiveTests.cs | Selection, combined filters, hidden choices, stale inputs, public and private archives |
+| Smoke/RestoreTests.cs | Comparison statuses, masking, backup verification, interrupted writes, recovery, links and edit validation |
+| Smoke/Program.cs | File selection, nested drafts, numeric validation and undo |
+| DesktopNavigation.ps1 | Home, Configs, Compare, Distribution, Export, Backups, Settings and About controls and page boundaries |
+
+Character tests compare parsed JSON keys and values as well as readable output.
+A JSON string containing a quote, a backslash or a control character still
+requires JSON escaping. Literal backslash-u text must survive without a second
+decode. Markdown code spans must preserve punctuation without creating new rows
+or columns. Avoid blanket replacements of escape sequences.
+
+The navigation test does not type into live editors, launch external files,
+change preferences, or save real configs. Test native control input, visual
+highlighting, theme changes, scaling, file pickers and process-state transitions
+separately in a disposable workspace. See the [UX checks](../docs/product-ux.md).

@@ -172,7 +172,10 @@ Run the following without launching WinUI or restoring desktop dependencies.
 dotnet run --project tests/Smoke -c Release
 ```
 
-This checks file selection and ZIP audit behavior using temporary fixtures.
+This exercises discovery, privacy, selection, editing, character fidelity,
+ZIP comparisons, backups, exports and recovery with temporary fixtures.
+See the [regression guide](tests/README.md) for desktop navigation tests,
+coverage and the test-first workflow.
 To include the desktop executable after a Debug build, run
 
 ```powershell

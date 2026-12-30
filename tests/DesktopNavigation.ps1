@@ -1,0 +1,66 @@
+﻿# Run in an interactive Windows session. Only the new test window is controlled.
+param(
+    [string]$Executable = "$PSScriptRoot\..\src\Desktop\bin\Debug\net10.0-windows10.0.22621.0\win-x64\Evermore.ConfigManager.exe",
+    [switch]$KeepOpen
+)
+
+$ErrorActionPreference = 'Stop'
+Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes
+
+function Find-EvermoreControl([string]$Id) {
+    $condition = [Windows.Automation.PropertyCondition]::new(
+        [Windows.Automation.AutomationElement]::AutomationIdProperty, $Id)
+    $window.FindFirst([Windows.Automation.TreeScope]::Descendants, $condition)
+}
+
+function Wait-EvermoreControl([string]$Id) {
+    $timeout = [DateTime]::UtcNow.AddSeconds(30)
+    do {
+        if ($process.HasExited) { throw "App exited while waiting for $Id" }
+        $element = Find-EvermoreControl $Id
+        if ($element) { return $element }
+        Start-Sleep -Milliseconds 100
+    } while ([DateTime]::UtcNow -lt $timeout)
+    throw "Control missing: $Id"
+}
+
+function Test-EvermorePage([string]$Link, [string[]]$Expected, [string[]]$Absent) {
+    $item = Wait-EvermoreControl $Link
+    $item.GetCurrentPattern([Windows.Automation.SelectionItemPattern]::Pattern).Select()
+    foreach ($id in $Expected) { $null = Wait-EvermoreControl $id }
+    foreach ($id in $Absent) {
+        if (Find-EvermoreControl $id) { throw "$Link unexpectedly contains $id" }
+    }
+    Write-Output "$Link passed."
+}
+
+$process = Start-Process -FilePath (Resolve-Path -LiteralPath $Executable).Path -PassThru -WindowStyle Normal
+try {
+    $timeout = [DateTime]::UtcNow.AddSeconds(30)
+    do {
+        Start-Sleep -Milliseconds 150
+        $process.Refresh()
+        if ($process.HasExited) { throw "Desktop startup failed." }
+        if ([DateTime]::UtcNow -gt $timeout) { throw "Desktop startup timeout." }
+    } until ($process.MainWindowHandle -ne [IntPtr]::Zero)
+    $window = [Windows.Automation.AutomationElement]::FromHandle($process.MainWindowHandle)
+    $null = Wait-EvermoreControl 'ScanButton'
+    while (!(Find-EvermoreControl 'LocationTitle').Current.IsEnabled) {
+        if ([DateTime]::UtcNow -gt $timeout) { throw "Initial scan timeout." }
+        Start-Sleep -Milliseconds 150
+    }
+    Test-EvermorePage 'ConfigLink' @('SettingsEditorButton','EditButton','PreviewButton','ReviewButton') @('PairButton','ExportButton')
+    Test-EvermorePage 'CompareLink' @('PairButton','CompareButton','ChangelogButton','StatusFilter','DiffTitle') @('EditButton','ReviewButton')
+    $group = (Wait-EvermoreControl 'DistributionGroup').GetCurrentPattern([Windows.Automation.ExpandCollapsePattern]::Pattern)
+    $group.Expand()
+    $null = Wait-EvermoreControl 'ExportLink'
+    if (!(Find-EvermoreControl 'PairButton')) { throw "Distribution replaced Compare." }
+    Test-EvermorePage 'ExportLink' @('ExportButton','BundleSummary','Search') @('EditButton','PairButton','BackupButton')
+    Test-EvermorePage 'ArchiveLink' @('BackupButton','RestoreButton') @('ExportButton','Search')
+    Test-EvermorePage 'PreferencesLink' @('ThemeChoice','SystemAccent','PrivateKeys','PrivateValues') @('EditButton')
+    Test-EvermorePage 'AboutLink' @('BuildVersion','DataPath') @('PrivateKeys')
+    Test-EvermorePage 'HomeLink' @('ScanButton','LocationTitle') @('PrivateKeys','Search')
+}
+finally {
+    if (!$KeepOpen -and !$process.HasExited) { $null = $process.CloseMainWindow() }
+}

@@ -1,4 +1,4 @@
-﻿using System.Text.Json;
+﻿using Evermore.ConfigManager.Core;
 using System.Text.RegularExpressions;
 using Microsoft.UI.Text;
 using Microsoft.UI.Xaml;
@@ -21,21 +21,6 @@ public sealed partial class MainWindow
         return text.EndsWith('\r') ? text[..^1] : text;
     }
 
-    private static string FormatJson(string source)
-    {
-        if (source.Length > 500_000) return source;
-        try
-        {
-            using var doc = JsonDocument.Parse(source);
-            return JsonSerializer.Serialize(doc.RootElement, new JsonSerializerOptions
-            {
-                WriteIndented = true,
-                Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping
-            });
-        }
-        catch (JsonException) { return source; } // Preserve comments and relaxed mod syntax.
-    }
-
     private RichEditBox JsonView(string source, bool preview)
     {
         var box = new RichEditBox
@@ -47,7 +32,7 @@ public sealed partial class MainWindow
         };
         ScrollViewer.SetVerticalScrollBarVisibility(box, ScrollBarVisibility.Auto);
         ScrollViewer.SetHorizontalScrollBarVisibility(box, ScrollBarVisibility.Auto);
-        box.Document.SetText(TextSetOptions.None, FormatJson(source).ReplaceLineEndings("\r"));
+        box.Document.SetText(TextSetOptions.None, JsonEditorText.ForDisplay(source));
         string? painted = null;
         void Paint()
         {

@@ -1,4 +1,4 @@
-using Evermore.ConfigManager.Core;
+﻿using Evermore.ConfigManager.Core;
 
 var model = new MainViewModel();
 if (model.FilePath != null || model.FileName != "No file selected")
@@ -14,6 +14,7 @@ if (model.FileName != "settings.ini" || model.FilePath != path ||
     throw new InvalidOperationException("Selection or change notifications failed.");
 
 Console.WriteLine("File selection smoke test passed.");
+CharacterTests.Run();
 AuditTests.Run(args);
 PrivacyTests.Run();
 ArchiveTests.Run();

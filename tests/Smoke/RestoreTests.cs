@@ -69,7 +69,7 @@ internal static class RestoreTests
                 && pairReport.Contains("Removed config") && !archiveRows.Selected.Any(),
                 "ZIP changelog includes both filenames and readable quotes without live selections");
             var literal = Changelog.Markdown(oldZip, newZip,
-                [new ModChange("x", "x", "x", false, [new SettingChange("k", @"\u0022", "a|b")])], ["x"]);
+                [new ModChange("x", "x", "x", false, [new SettingChange("k", "\"\\\\u0022\"", "a|b")])], ["x"]);
             Check(literal.Contains(@"\\u0022") && !literal.Contains("a|b"), "Preserve literal escapes and table separators");
             var pending = ModScanner.Scan(root, new Dictionary<string, Decision>());
             var key = pending.Single(i => i.Name == "Alpha").Findings.Single().Fingerprint;

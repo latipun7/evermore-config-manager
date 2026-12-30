@@ -61,7 +61,7 @@ public sealed partial class MainWindow
             RestorePlan? plan = null;
             try
             {
-                var json = draft?.Render() ?? ReadJson(input!).ReplaceLineEndings(Environment.NewLine);
+                var json = draft?.Render() ?? JsonEditorText.ForSave(ReadJson(input!));
                 savingEdit = true;
                 surface.IsEnabled = false;
                 message.Text = "Validating config and backing up the original…";

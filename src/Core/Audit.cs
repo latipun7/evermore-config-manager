@@ -127,10 +127,30 @@ public static class Audit
 
     internal static string Cell(string value)
     {
-        // JSON quotes are safe inside a Markdown code span. Escape each segment
-        // separately so literal backslash-u sequences are never decoded.
-        var escaped = string.Join("\"", value.Split('"').Select(part =>
-            JsonConvert.ToString(part, '"', StringEscapeHandling.EscapeHtml)[1..^1]));
-        return "`" + escaped.Replace("`", "\\u0060").Replace("|", "\\u007c") + "`";
+        // The diff values are already JSON. Protect only Markdown structure here.
+        var text = new StringBuilder(value.Length);
+        int run = 0, longest = 0;
+        foreach (char ch in value)
+        {
+            run = ch == '`' ? run + 1 : 0;
+            longest = Math.Max(longest, run);
+            switch (ch)
+            {
+                case '|': text.Append(@"\|"); break;
+                case '\r': text.Append(@"\r"); break;
+                case '\n': text.Append(@"\n"); break;
+                case '\t': text.Append(@"\t"); break;
+                default:
+                    if (char.IsControl(ch) || ch is '\u2028' or '\u2029')
+                        text.Append(@"\u").Append(((int)ch).ToString("x4"));
+                    else text.Append(ch);
+                    break;
+            }
+        }
+        // A longer delimiter keeps literal backticks inside the code span.
+        var fence = new string('`', longest + 1);
+        var pad = value.StartsWith('`') || value.EndsWith('`') ||
+            (value.StartsWith(' ') && value.EndsWith(' ') && value.Trim().Length > 0) ? " " : "";
+        return $"{fence}{pad}{text}{pad}{fence}";
     }
 }

@@ -89,8 +89,8 @@ public sealed class SettingsDraft
         {
             if (!field.Valid) throw new InvalidDataException("Invalid setting value.");
             result.Write(source, cursor, field.Start - cursor);
-            result.Write(field.Type == JsonTokenType.String
-                ? JsonSerializer.SerializeToUtf8Bytes(field.Value) : Encoding.UTF8.GetBytes(field.Value));
+            var token = field.Type == JsonTokenType.String ? JsonEditorText.Quote(field.Value) : field.Value;
+            result.Write(Encoding.UTF8.GetBytes(token));
             cursor = field.End;
         }
         result.Write(source, cursor, source.Length - cursor);
