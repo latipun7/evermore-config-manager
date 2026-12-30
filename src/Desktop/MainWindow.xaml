@@ -160,7 +160,8 @@
       </StackPanel>
       <TextBlock x:Name="ScanStatus" TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
       <StackPanel x:Name="ZipActions" Orientation="Horizontal" Spacing="8">
-        <Button x:Name="CompareButton" Content="Compare ZIP" Click="CompareZip" IsEnabled="False"/>
+        <Button x:Name="CompareButton" Content="ZIP vs active mods" Click="CompareZip" IsEnabled="False"/>
+        <Button x:Name="PairButton" Content="ZIP vs ZIP" Click="CompareArchives" ToolTipService.ToolTip="Choose the previous ZIP first, then the current ZIP"/>
         <Button x:Name="ChangelogButton" Content="Save changelog" Click="SaveChangelog" IsEnabled="False"/>
         <Button x:Name="RestoreButton" Content="Restore ZIP" Click="RestoreZip" IsEnabled="False"/>
       </StackPanel>
@@ -173,17 +174,39 @@
       </StackPanel>
       <TextBlock x:Name="ArchiveStatus" TextWrapping="Wrap" IsTextSelectionEnabled="True"
                  Text="Private backups include original values. Bundles use checked rows and apply exclusions."/>
+      <StackPanel x:Name="OutputActions" Visibility="Collapsed" Spacing="8">
+        <TextBlock x:Name="OutputPath" TextWrapping="Wrap" IsTextSelectionEnabled="True"/>
+        <StackPanel Orientation="Horizontal" Spacing="8">
+          <Button Click="OpenOutput" AutomationProperties.Name="Open file">
+            <StackPanel Orientation="Horizontal" Spacing="8"><FontIcon Glyph="&#xE8A5;" FontSize="15"/><TextBlock Text="Open file"/></StackPanel>
+          </Button>
+          <Button Click="OpenOutput" Tag="Folder" AutomationProperties.Name="Open folder">
+            <StackPanel Orientation="Horizontal" Spacing="8"><FontIcon Glyph="&#xE8B7;" FontSize="15"/><TextBlock Text="Open folder"/></StackPanel>
+          </Button>
+        </StackPanel>
+      </StackPanel>
       <StackPanel x:Name="Browser" Spacing="12">
       <Grid ColumnSpacing="12">
         <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
         <TextBox x:Name="Search" PlaceholderText="Search name, folder or UniqueID" TextChanged="Filter"/>
-        <ComboBox x:Name="StatusFilter" Grid.Column="1" SelectedIndex="0" MinWidth="150" IsEnabled="False"
-                  AutomationProperties.Name="Comparison status" SelectionChanged="FilterComparison">
-          <ComboBoxItem Content="All mods"/>
-          <ComboBoxItem Content="Changed only" Tag="Changed"/>
-          <ComboBoxItem Content="New only" Tag="New"/>
-          <ComboBoxItem Content="Unchanged only" Tag="Unchanged"/>
-        </ComboBox>
+        <Button x:Name="StatusFilter" Grid.Column="1" IsEnabled="False" AutomationProperties.Name="Comparison status">
+          <StackPanel Orientation="Horizontal" Spacing="8">
+            <FontIcon Glyph="&#xE71C;" FontSize="14"/>
+            <TextBlock x:Name="FilterLabel" Text="All mods"/>
+          </StackPanel>
+          <Button.Flyout>
+            <Flyout>
+              <StackPanel Spacing="4" MinWidth="160">
+                <TextBlock Text="Comparison status" FontWeight="SemiBold"/>
+                <CheckBox x:Name="ChangedFilter" Content="Changed" Click="FilterComparison"/>
+                <CheckBox x:Name="NewFilter" Content="New" Click="FilterComparison"/>
+                <CheckBox x:Name="RemovedFilter" Content="Removed" Click="FilterComparison"/>
+                <CheckBox x:Name="UnchangedFilter" Content="Unchanged" Click="FilterComparison"/>
+                <Button Content="Clear filters" Click="ClearFilters" HorizontalAlignment="Stretch"/>
+              </StackPanel>
+            </Flyout>
+          </Button.Flyout>
+        </Button>
       </Grid>
       <StackPanel x:Name="BulkActions" Orientation="Horizontal" Spacing="12">
         <Button Content="Select visible" Click="SelectVisible"/>
@@ -206,12 +229,12 @@
               <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="Auto"/><ColumnDefinition/><ColumnDefinition Width="Auto"/>
               </Grid.ColumnDefinitions>
-              <CheckBox Visibility="{x:Bind ShowSelection, Mode=OneWay}" IsChecked="{Binding Selected, Mode=TwoWay}" IsEnabled="{Binding Config.Eligible}"
-                        AutomationProperties.Name="{Binding Config.Name}" MinWidth="24"/>
+              <CheckBox Visibility="{x:Bind ShowSelection, Mode=OneWay}" IsChecked="{Binding Selected, Mode=TwoWay}" IsEnabled="{Binding Eligible}"
+                        AutomationProperties.Name="{Binding Name}" MinWidth="24"/>
               <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="5">
-                <TextBlock Text="{Binding Config.Name}" FontWeight="SemiBold" FontSize="15" TextTrimming="CharacterEllipsis" ToolTipService.ToolTip="{Binding Config.Name}"/>
-                <TextBlock Text="{Binding Config.Path}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" FontSize="12"
-                           TextTrimming="CharacterEllipsis" ToolTipService.ToolTip="{Binding Config.Path}"/>
+                <TextBlock Text="{Binding Name}" FontWeight="SemiBold" FontSize="15" TextTrimming="CharacterEllipsis" ToolTipService.ToolTip="{Binding Name}"/>
+                <TextBlock Text="{Binding Path}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" FontSize="12"
+                           TextTrimming="CharacterEllipsis" ToolTipService.ToolTip="{Binding Path}"/>
               </StackPanel>
               <StackPanel Grid.Column="2" VerticalAlignment="Center" Spacing="3">
                 <Border Background="{ThemeResource SubtleFillColorSecondaryBrush}" Padding="10,4" CornerRadius="12">

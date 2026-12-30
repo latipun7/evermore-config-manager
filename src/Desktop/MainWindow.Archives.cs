@@ -9,12 +9,41 @@ namespace Evermore.ConfigManager;
 public sealed partial class MainWindow
 {
     private string? baseline;
+    private string? currentZip;
+    private readonly Dictionary<NavigationViewItem, (string File, string Message)> outputs = new();
+
+    private void ShowOutput(NavigationViewItem page, string path, string message)
+    {
+        outputs[page] = (path, message);
+        if (ReferenceEquals(Nav.SelectedItem, page)) DisplayOutput(page);
+    }
+
+    private void DisplayOutput(NavigationViewItem page)
+    {
+        var found = outputs.TryGetValue(page, out var result);
+        OutputActions.Visibility = found ? Visibility.Visible : Visibility.Collapsed;
+        OutputPath.Text = found ? $"{result.Message} · {result.File}" : "";
+    }
+
+    private async void OpenOutput(object sender, RoutedEventArgs args)
+    {
+        if (Nav.SelectedItem is not NavigationViewItem page || !outputs.TryGetValue(page, out var result)) return;
+        try
+        {
+            var launched = ((Button)sender).Tag is "Folder"
+                ? await Windows.System.Launcher.LaunchFolderAsync(await Windows.Storage.StorageFolder.GetFolderFromPathAsync(Path.GetDirectoryName(result.File)!))
+                : await Windows.System.Launcher.LaunchFileAsync(await Windows.Storage.StorageFile.GetFileFromPathAsync(result.File));
+            if (launched) return;
+        }
+        catch (Exception ex) when (ArchiveError(ex) || ex is System.Runtime.InteropServices.COMException) { }
+        OutputPath.Text = $"Could not open the saved result. Check the location: {result.File}";
+    }
     private IReadOnlyList<ModChange> comparison = [];
     private CancellationTokenSource? restoreCancellation;
 
-    private async Task<string?> PickZip()
+    private async Task<string?> PickZip(string label = "Open ZIP")
     {
-        var picker = new FileOpenPicker();
+        var picker = new FileOpenPicker { CommitButtonText = label };
         WinRT.Interop.InitializeWithWindow.Initialize(picker, WinRT.Interop.WindowNative.GetWindowHandle(this));
         picker.FileTypeFilter.Add(".zip");
         return (await picker.PickSingleFileAsync())?.Path;
@@ -26,7 +55,7 @@ public sealed partial class MainWindow
     private void ToggleBundleRow(object sender, RoutedEventArgs args)
     {
         if (Configs.SelectedItem is not BundleRow row) return;
-        if (row.Config.Eligible) row.Selected = !row.Selected;
+        if (row.Eligible) row.Selected = !row.Selected;
         else Nav.SelectedItem = ConfigLink;
     }
 
@@ -70,18 +99,19 @@ public sealed partial class MainWindow
     private void UpdateDiff()
     {
         if (ComparisonDetails.Visibility != Visibility.Visible) return;
-        var mod = CurrentConfig;
+        var mod = Configs.SelectedItem as BundleRow;
         var change = comparison.FirstOrDefault(c => c.Path == mod?.Path);
         DiffTitle.Text = mod?.Name ?? "Setting changes";
         ToolTipService.SetToolTip(DiffTitle, mod?.Path);
         DiffSummary.Text = baseline == null ? "Previous ZIP → Current settings"
-            : $"{Path.GetFileName(baseline)} → Active mods";
+            : $"{Path.GetFileName(baseline)} → {(currentZip == null ? "Active mods" : Path.GetFileName(currentZip))}";
         DiffHint.Text = (mod, change) switch
         {
             ({ Eligible: false }, _) => "This config is unavailable for comparison. Check its status in Configs.",
-            _ when baseline == null => "Choose Compare ZIP to see what changed for each mod.",
+            _ when baseline == null => "Choose ZIP vs active mods or select two ZIPs, previous first.",
             (null, _) when Configs.Items.Count == 0 => "No matching mods. Try another filter or search.",
             (null, _) => "Select a mod to view its changes.",
+            (_, { IsRemoved: true }) => "Removed config. This path exists only in the previous ZIP.",
             (_, { IsNew: true }) => "New config. The ZIP has no matching file at this path.",
             (_, { Settings.Count: 0 }) => "No visible differences. Private values may be masked.",
             (_, null) => "No comparison available for this mod.",
@@ -107,22 +137,7 @@ public sealed partial class MainWindow
             if (items.Count == 0) return;
             Workspace.IsEnabled = false;
             comparison = await Task.Run(() => Changelog.Compare(items, new ZipSnapshotSource().Read(path)));
-            baseline = path;
-            StatusFilter.IsEnabled = true;
-            var lookup = comparison.ToDictionary(c => c.Path);
-            foreach (var row in selection.Rows)
-                if (lookup.TryGetValue(row.Config.Path, out var change))
-                    row.Comparison = change.Status;
-            RefreshList();
-            var visible = Configs.Items.Cast<BundleRow>().ToArray();
-            Configs.SelectedItem = visible.FirstOrDefault(row => row.Comparison == "Changed")
-                ?? visible.FirstOrDefault(row => row.Comparison == "New")
-                ?? visible.FirstOrDefault(row => row.Comparison != null);
-            if (Configs.SelectedItem != null) Configs.ScrollIntoView(Configs.SelectedItem);
-            UpdateDiff();
-            CompareStatus.Text = $"{Path.GetFileName(path)} · " +
-                string.Join(" · ", comparison.GroupBy(r => r.Status).Select(g => $"{g.Key} {g.Count()}")) +
-                "\nCheck rows to save a changelog. Masked values can hide changes.";
+            PresentComparison(path, null);
         }
         catch (Exception ex) when (ArchiveError(ex))
         {
@@ -131,10 +146,67 @@ public sealed partial class MainWindow
         finally { Workspace.IsEnabled = true; }
     }
 
+    private async void CompareArchives(object sender, RoutedEventArgs args)
+    {
+        var previousStatus = CompareStatus.Text;
+        try
+        {
+            Workspace.IsEnabled = false;
+            CompareStatus.Text = "Step 1 of 2 · Choose the previous ZIP.";
+            var previous = await PickZip("Use previous ZIP");
+            if (previous == null) { CompareStatus.Text = previousStatus; return; }
+            CompareStatus.Text = $"Step 2 of 2 · Previous: {Path.GetFileName(previous)}. Choose the current ZIP.";
+            var current = await PickZip("Use current ZIP");
+            if (current == null) { CompareStatus.Text = previousStatus; return; }
+            CompareStatus.Text = "Comparing archives…";
+            comparison = await Task.Run(() =>
+            {
+                var source = new ZipSnapshotSource();
+                return Changelog.CompareArchives(source.Read(previous), source.Read(current), ExportRules.Load(RulePath).Compile());
+            });
+            archiveRows.LoadComparison(comparison);
+            foreach (var row in archiveRows.Rows)
+                row.PropertyChanged += (_, e) => { if (!bulkChange && e.PropertyName == nameof(BundleRow.Selected)) UpdateCount(); };
+            PresentComparison(previous, current);
+        }
+        catch (Exception ex) when (ArchiveError(ex))
+        {
+            CompareStatus.Text = "Could not compare the two ZIPs. Check archive paths, JSON and privacy rules.\n" + previousStatus;
+        }
+        finally { Workspace.IsEnabled = true; }
+    }
+
+    private void PresentComparison(string previous, string? current)
+    {
+        outputs.Remove(CompareLink);
+        DisplayOutput(CompareLink);
+        baseline = previous;
+        currentZip = current;
+        ResetFilters();
+        RemovedFilter.Visibility = current == null ? Visibility.Collapsed : Visibility.Visible;
+        StatusFilter.IsEnabled = true;
+        if (current == null)
+        {
+            var lookup = comparison.ToDictionary(c => c.Path);
+            foreach (var row in selection.Rows)
+                if (lookup.TryGetValue(row.Path, out var change)) row.Comparison = change.Status;
+        }
+        RefreshList();
+        var visible = Configs.Items.Cast<BundleRow>().ToArray();
+        Configs.SelectedItem = visible.FirstOrDefault(row => row.Comparison == "Changed")
+            ?? visible.FirstOrDefault(row => row.Comparison is "New" or "Removed")
+            ?? visible.FirstOrDefault(row => row.Comparison != null);
+        if (Configs.SelectedItem != null) Configs.ScrollIntoView(Configs.SelectedItem);
+        UpdateDiff();
+        CompareStatus.Text = $"{Path.GetFileName(previous)} → {(current == null ? "Active mods" : Path.GetFileName(current))} · " +
+            string.Join(" · ", comparison.GroupBy(r => r.Status).Select(g => $"{g.Key} {g.Count()}")) +
+            "\nCheck rows to save a changelog. Masked values can hide changes.";
+    }
+
     private async void SaveChangelog(object sender, RoutedEventArgs args)
     {
         if (baseline is not { } path) return;
-        var selected = selection.Selected.ToArray();
+        var selected = VisibleSelection.SelectedPaths.ToArray();
         if (selected.Length == 0) return;
         Workspace.IsEnabled = false;
         try
@@ -146,11 +218,11 @@ public sealed partial class MainWindow
             var file = Path.Combine(folder.Path, $"Evermore-changes-{DateTime.Now:yyyyMMdd-HHmmssfff}.md");
             await Task.Run(() =>
             {
-                var text = Changelog.Markdown(path, comparison, selected);
+                var text = Changelog.Markdown(path, currentZip, comparison, selected);
                 using var writer = new StreamWriter(new FileStream(file, FileMode.CreateNew, FileAccess.Write));
                 writer.Write(text);
             });
-            CompareStatus.Text = $"Saved {file}. Inspect unmasked values before sharing.";
+            ShowOutput(CompareLink, file, "Changelog saved · Review before sharing");
         }
         catch (Exception ex) when (ArchiveError(ex)) { CompareStatus.Text = "Could not save the changelog."; }
         finally { Workspace.IsEnabled = true; }

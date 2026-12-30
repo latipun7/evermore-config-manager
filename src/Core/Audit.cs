@@ -1,4 +1,4 @@
-using System.Collections.Immutable;
+﻿using System.Collections.Immutable;
 using System.Text;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
@@ -127,7 +127,10 @@ public static class Audit
 
     internal static string Cell(string value)
     {
-        var escaped = JsonConvert.ToString(value, '"', StringEscapeHandling.EscapeHtml);
-        return "`" + escaped[1..^1].Replace("`", "\\u0060").Replace("|", "\\u007c") + "`";
+        // JSON quotes are safe inside a Markdown code span. Escape each segment
+        // separately so literal backslash-u sequences are never decoded.
+        var escaped = string.Join("\"", value.Split('"').Select(part =>
+            JsonConvert.ToString(part, '"', StringEscapeHandling.EscapeHtml)[1..^1]));
+        return "`" + escaped.Replace("`", "\\u0060").Replace("|", "\\u007c") + "`";
     }
 }

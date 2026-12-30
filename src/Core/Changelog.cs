@@ -7,7 +7,8 @@ namespace Evermore.ConfigManager.Core;
 public sealed record SettingChange(string Key, string Before, string After);
 public sealed record ModChange(string Path, string Name, string Id, bool IsNew, IReadOnlyList<SettingChange> Settings)
 {
-    public string Status => IsNew ? "New" : Settings.Count == 0 ? "Unchanged" : "Changed";
+    public bool IsRemoved { get; init; }
+    public string Status => IsRemoved ? "Removed" : IsNew ? "New" : Settings.Count == 0 ? "Unchanged" : "Changed";
 }
 
 public static class Changelog
@@ -35,6 +36,34 @@ public static class Changelog
         return result;
     }
 
+    public static IReadOnlyList<ModChange> CompareArchives(Snapshot previous, Snapshot current, ExportExclusions exclusions)
+    {
+        var result = new List<ModChange>();
+        var empty = new Dictionary<string, Decision>();
+        JObject? Read(Snapshot snapshot, string path)
+        {
+            if (!snapshot.Documents.TryGetValue(path, out var source)) return null;
+            if (source == null) throw new InvalidDataException("Invalid config in archive.");
+            var document = (JObject)source.DeepClone();
+            exclusions.Remove(document);
+            Privacy.Review(document, "", empty, mask: true);
+            return document;
+        }
+
+        foreach (var path in previous.Documents.Keys.Union(current.Documents.Keys, StringComparer.OrdinalIgnoreCase)
+                     .Order(StringComparer.OrdinalIgnoreCase))
+        {
+            var left = Read(previous, path);
+            var right = Read(current, path);
+            var changes = new List<SettingChange>();
+            if (left != null && right != null) Diff(left, right, "", changes);
+            var name = path.Split('/');
+            result.Add(new ModChange(path, name.Length > 1 ? name[^2] : path, path, left == null, changes)
+                { IsRemoved = right == null });
+        }
+        return result;
+    }
+
     private static void Diff(JToken? left, JToken? right, string path, List<SettingChange> changes)
     {
         if (left is JObject a && right is JObject b)
@@ -47,17 +76,21 @@ public static class Changelog
     }
 
     public static string Markdown(string baseline, IEnumerable<ModChange> rows, IEnumerable<ModConfig> selected)
+        => Markdown(baseline, null, rows, selected.Where(i => i.Eligible).Select(i => i.Path));
+
+    public static string Markdown(string baseline, string? current, IEnumerable<ModChange> rows, IEnumerable<string> selectedPaths)
     {
-        var paths = selected.Where(i => i.Eligible).Select(i => i.Path).ToHashSet(StringComparer.OrdinalIgnoreCase);
-        var included = rows.Where(row => paths.Contains(row.Path) && (row.IsNew || row.Settings.Count > 0))
+        var paths = selectedPaths.ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var included = rows.Where(row => paths.Contains(row.Path) && (row.IsNew || row.IsRemoved || row.Settings.Count > 0))
             .OrderBy(row => row.Name, StringComparer.OrdinalIgnoreCase).ToArray();
         var text = new StringBuilder("# Evermore configuration changes").AppendLine().AppendLine()
-            .AppendLine($"**Before** {Audit.Cell(Path.GetFileName(baseline))}  ").AppendLine("**After** Active mods")
-            .AppendLine().AppendLine($"{included.Length} mods, {included.Sum(r => r.Settings.Count)} changed settings, {included.Count(r => r.IsNew)} new configs.")
+            .AppendLine($"**Before** {Audit.Cell(Path.GetFileName(baseline))}  ").AppendLine(current == null ? "**After** Active mods" : $"**After** {Audit.Cell(Path.GetFileName(current))}")
+            .AppendLine().AppendLine($"{included.Length} mods, {included.Sum(r => r.Settings.Count)} changed settings, {included.Count(r => r.IsNew)} new configs, {included.Count(r => r.IsRemoved)} removed.")
             .AppendLine("Only checked configs are included. Masked values may hide changes.");
         foreach (var row in included)
         {
             text.AppendLine().AppendLine($"## {Audit.Cell(row.Name)}").AppendLine().AppendLine(Audit.Cell(row.Id));
+            if (row.IsRemoved) { text.AppendLine().AppendLine("Removed config"); continue; }
             if (row.IsNew) { text.AppendLine().AppendLine("New config"); continue; }
             text.AppendLine().AppendLine("| Key | Before | After |").AppendLine("| --- | --- | --- |");
             foreach (var change in row.Settings)

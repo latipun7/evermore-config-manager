@@ -93,5 +93,12 @@ Use the active accent for Save config and a neutral style for Discard. Export
 uses a bundle preview instead of editing controls. Show selected totals, excluded
 keys, per-mod eligibility and review decisions without raw values. Allow adding
 or removing eligible configs and direct blocked items to Configs. On Compare,
-combine text search with All mods, Changed only, New only or Unchanged only.
+combine text search with any subset of Changed, New, Removed and Unchanged.
+No status selection shows all. Removed applies only to ZIP vs ZIP.
 Bulk selection affects visible rows only, with hidden selections counted separately.
+
+Compare offers ZIP vs active mods and ZIP vs ZIP. Pick the previous ZIP first,
+then the current ZIP. Use relative config paths and isolated archive selections.
+Apply masking and exclusions to both sides. Keep JSON quotes readable in
+Markdown. After saving a changelog, private backup or public bundle, offer
+Open file and Open folder with icons for the latest successful result per page.

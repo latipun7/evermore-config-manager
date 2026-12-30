@@ -220,16 +220,18 @@ public sealed partial class MainWindow
         ComparisonDetails.Visibility = CompareStatus.Visibility = Show(compare);
         if (Browser.Visibility == Visibility.Visible)
         {
-            if (StatusFilter.SelectedIndex > 0) RefreshList();
+            RefreshList();
             if (compare) UpdateDiff();
             if (export) UpdateBundlePreview();
         }
         ArchiveActions.Visibility = ArchiveStatus.Visibility = Show(backup || export);
         ExportButton.Visibility = Show(export);
         BackupButton.Visibility = RestoreButton.Visibility = Show(backup);
-        CompareButton.Visibility = ChangelogButton.Visibility = Show(compare);
+        PairButton.Visibility = CompareButton.Visibility = ChangelogButton.Visibility = Show(compare);
         ZipActions.Visibility = Show(compare || backup);
         OperationStatus.Visibility = Show(backup);
+        if (backup || export) ArchiveStatus.Text = backup ? "Private backups contain original values." : "Bundles use checked rows and apply exclusions.";
+        DisplayOutput(page);
         UpdateLayoutMode();
         Workspace.ChangeView(null, 0, null, true);
     }

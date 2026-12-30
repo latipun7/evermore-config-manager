@@ -2,13 +2,33 @@
 
 namespace Evermore.ConfigManager.Core;
 
-public sealed class BundleRow(ModConfig config) : INotifyPropertyChanged
+public sealed class BundleRow : INotifyPropertyChanged
 {
-    public ModConfig Config { get; } = config;
+    public BundleRow(ModConfig config)
+    {
+        Config = config;
+        Path = config.Path;
+        Name = config.Name;
+        Eligible = config.Eligible;
+    }
+
+    public BundleRow(ModChange change)
+    {
+        Path = change.Path;
+        Name = change.Name;
+        Comparison = change.Status;
+        Eligible = true;
+        SetDisplay(true, true);
+    }
+
+    public ModConfig? Config { get; }
+    public string Path { get; }
+    public string Name { get; }
+    public bool Eligible { get; }
     public string? Comparison { get; set; }
     public bool ShowSelection { get; private set; }
     private bool showComparison;
-    public string StatusLabel => showComparison && Comparison != null ? Comparison : Config.Status.ToString();
+    public string StatusLabel => showComparison && Comparison != null ? Comparison : Config?.Status.ToString() ?? Comparison ?? "";
 
     public void SetDisplay(bool multiSelect, bool compare)
     {
@@ -26,7 +46,7 @@ public sealed class BundleRow(ModConfig config) : INotifyPropertyChanged
         get => selected;
         set
         {
-            if (value == selected || (value && !Config.Eligible)) return;
+            if (value == selected || (value && !Eligible)) return;
             selected = value;
             PropertyChanged?.Invoke(this, new(nameof(Selected)));
         }
@@ -37,7 +57,11 @@ public sealed class BundleSelection
 {
     private string? root;
     public IReadOnlyList<BundleRow> Rows { get; private set; } = [];
-    public IEnumerable<ModConfig> Selected => Rows.Where(row => row.Selected).Select(row => row.Config);
+    public IEnumerable<ModConfig> Selected => Rows.Where(row => row.Selected).Select(row => row.Config).OfType<ModConfig>();
+    public IEnumerable<string> SelectedPaths => Rows.Where(row => row.Selected).Select(row => row.Path);
+
+    public void LoadComparison(IEnumerable<ModChange> changes) =>
+        Rows = changes.Select(change => new BundleRow(change)).ToArray();
 
     public void Update(string? folder, IReadOnlyList<ModConfig> items)
     {
@@ -47,15 +71,15 @@ public sealed class BundleSelection
         Rows = items.Select(item => new BundleRow(item) { Selected = previous.Contains(item.Path) }).ToArray();
     }
 
-    public BundleRow[] Filter(string query, string? status = null) => Rows
-        .Where(row => status == null || row.Comparison == status)
+    public BundleRow[] Filter(string query, IReadOnlyCollection<string>? statuses = null) => Rows
+        .Where(row => statuses is not { Count: > 0 } || (row.Comparison != null && statuses.Contains(row.Comparison)))
         .Where(row =>
-        row.Config.Name.Contains(query, StringComparison.OrdinalIgnoreCase) ||
-        row.Config.Path.Contains(query, StringComparison.OrdinalIgnoreCase) ||
-        row.Config.Id?.Contains(query, StringComparison.OrdinalIgnoreCase) == true).ToArray();
+        row.Name.Contains(query, StringComparison.OrdinalIgnoreCase) ||
+        row.Path.Contains(query, StringComparison.OrdinalIgnoreCase) ||
+        row.Config?.Id?.Contains(query, StringComparison.OrdinalIgnoreCase) == true).ToArray();
 
-    public void SelectVisible(string query, bool selected, string? status = null)
+    public void SelectVisible(string query, bool selected, IReadOnlyCollection<string>? statuses = null)
     {
-        foreach (var row in Filter(query, status)) row.Selected = selected;
+        foreach (var row in Filter(query, statuses)) row.Selected = selected;
     }
 }

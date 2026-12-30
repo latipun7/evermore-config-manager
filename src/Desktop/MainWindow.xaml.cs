@@ -54,29 +54,58 @@ public sealed partial class MainWindow : Window
 
     private void Filter(object sender, TextChangedEventArgs args) => RefreshList();
 
-    private string? ComparisonFilter => ReferenceEquals(Nav.SelectedItem, CompareLink) && baseline != null
-        ? (StatusFilter.SelectedItem as ComboBoxItem)?.Tag as string : null;
+    private readonly BundleSelection archiveRows = new();
+    private bool Comparing => ReferenceEquals(Nav.SelectedItem, CompareLink);
+    private BundleSelection VisibleSelection => Comparing && currentZip != null ? archiveRows : selection;
+    private string[] statuses = [];
+    private string[] ComparisonFilter => Comparing && baseline != null ? statuses : [];
+    private CheckBox[] StatusChoices => [ChangedFilter, NewFilter, RemovedFilter, UnchangedFilter];
 
-    private void FilterComparison(object sender, SelectionChangedEventArgs args) => RefreshList();
+    private void FilterComparison(object sender, RoutedEventArgs args)
+    {
+        statuses = StatusChoices.Where(c => c.IsChecked == true).Select(c => (string)c.Content).ToArray();
+        FilterLabel.Text = statuses.Length switch
+        {
+            0 => "All mods",
+            <= 2 => string.Join(" + ", statuses),
+            _ => $"{statuses.Length} statuses"
+        };
+        RefreshList();
+    }
+
+    private void ResetFilters()
+    {
+        foreach (var choice in StatusChoices) choice.IsChecked = false;
+        statuses = [];
+        FilterLabel.Text = "All mods";
+    }
+
+    private void ClearFilters(object sender, RoutedEventArgs args)
+    {
+        ResetFilters();
+        RefreshList();
+    }
 
     private void RefreshList()
     {
         if (Configs == null) return;
         var previous = Configs.SelectedItem as BundleRow;
-        var visible = selection.Filter(Search.Text.Trim(), ComparisonFilter);
+        var visible = VisibleSelection.Filter(Search.Text.Trim(), ComparisonFilter);
         Configs.ItemsSource = visible;
         if (previous != null && visible.Contains(previous)) Configs.SelectedItem = previous;
-        else if (ComparisonFilter != null) Configs.SelectedItem = visible.FirstOrDefault();
+        else if (ComparisonFilter.Length != 0) Configs.SelectedItem = visible.FirstOrDefault();
         if (ComparisonDetails.Visibility == Visibility.Visible) UpdateDiff();
         UpdateCount();
     }
 
     private void BindScan()
     {
-        CompareStatus.Text = baseline == null ? "Choose a ZIP to compare its settings with the active mods." : "Scan updated. Compare again to refresh the changelog.";
+        CompareStatus.Text = baseline == null ? "Compare a ZIP with active mods, or choose two ZIPs in order: previous, then current." : "Scan updated. Compare again to refresh the changelog.";
         baseline = null;
         StatusFilter.IsEnabled = false;
-        StatusFilter.SelectedIndex = 0;
+        currentZip = null;
+        archiveRows.LoadComparison([]);
+        ResetFilters();
         comparison = [];
         UpdateDiff();
         var results = items.SelectMany(item => item.ExcludedPaths.Select(path => $"{item.Name} · {path} — Excluded by rule")
@@ -97,11 +126,11 @@ public sealed partial class MainWindow : Window
 
     private void UpdateCount()
     {
-        var count = selection.Selected.Count();
-        var hidden = count - selection.Filter(Search.Text.Trim(), ComparisonFilter).Count(row => row.Selected);
+        var count = VisibleSelection.SelectedPaths.Count();
+        var hidden = count - VisibleSelection.Filter(Search.Text.Trim(), ComparisonFilter).Count(row => row.Selected);
         SelectionCount.Text = $"{Configs.Items.Count} shown · {count} selected · {hidden} hidden";
         UpdateBundlePreview();
-        ExportButton.IsEnabled = count > 0;
+        ExportButton.IsEnabled = selection.Selected.Any();
         ChangelogButton.IsEnabled = count > 0 && baseline != null;
     }
 
@@ -111,7 +140,7 @@ public sealed partial class MainWindow : Window
     private void SetVisible(bool value)
     {
         bulkChange = true;
-        try { selection.SelectVisible(Search.Text.Trim(), value, ComparisonFilter); }
+        try { VisibleSelection.SelectVisible(Search.Text.Trim(), value, ComparisonFilter); }
         finally { bulkChange = false; }
         UpdateCount();
     }
@@ -284,7 +313,8 @@ public sealed partial class MainWindow : Window
                 }
                 else ConfigArchive.Backup(root, destination, scan);
             });
-            ArchiveStatus.Text = $"Saved {count} configs to {destination}";
+            ArchiveStatus.Text = bundle ? "Review the ZIP before sharing." : "Private backup contains original values.";
+            ShowOutput(bundle ? ExportLink : ArchiveLink, destination, $"Saved {count} configs");
         }
         catch (InvalidOperationException)
         {

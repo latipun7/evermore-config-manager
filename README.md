@@ -100,11 +100,21 @@ Test bundles in a separate profile because missing keys may revert to defaults.
 
 ## Compare a baseline and save a changelog
 
-After scanning, choose **Compare ZIP** and select a previous bundle. This
-rescans the active folder and compares eligible export data with the ZIP.
-Review New, Changed and Unchanged labels. Check the desired rows and choose
-**Save changelog** to create a timestamped Markdown file in a chosen folder.
-The report omits unchanged and removed mods. Both sides mask flagged
+Choose **ZIP vs active mods** to rescan the active folder and compare eligible
+export data with a previous ZIP. This mode only lists active configurations.
+
+Choose **ZIP vs ZIP** to compare a previous archive with a current archive
+without a Mods installation. Select the previous ZIP first. Files are matched
+by relative config path, ignoring case. A renamed path appears as Removed and New.
+Archive selections are independent of the active export selection.
+
+Combine status filters such as Changed and New with search. Clear filters to
+show all rows. Select visible and Clear visible leave hidden selections intact.
+**Save changelog** includes checked rows (even hidden ones), omitting unchanged
+configs. Removed configs are available in ZIP vs ZIP. Use **Open file** or
+**Open folder** after saving a changelog, backup or bundle.
+
+Both sides mask flagged
 properties, including values approved for export. Changes between masked
 values can disappear. Other values are visible, so inspect before sharing.
 Recompare after rescanning, changing folders or reviewing keys.

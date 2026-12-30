@@ -49,6 +49,28 @@ internal static class RestoreTests
             Add("Same", "{x:1}");
             var zip = Zip(("alpha", prior), ("Beta", "{x:123}"), ("Same", "{x:1}"), ("Gone", "{}"));
             var snapshot = new ZipSnapshotSource().Read(zip);
+            var oldZip = Zip(("Before", "{}"), ("Nested/Example", "{Key:'old',Password:'first-private',Player:'old-player'}"),
+                ("Same", "{}"));
+            var newZip = Zip(("After", "{}"), ("nested/example", "{Key:'new',Password:'next-private',Player:'new-player'}"),
+                ("Same", "{}"));
+            var pair = Changelog.CompareArchives(new ZipSnapshotSource().Read(oldZip),
+                new ZipSnapshotSource().Read(newZip), new ExportExclusions(["Player"], []));
+            Check(pair.Count == 4 && pair.Single(r => r.IsRemoved).Name == "Before" &&
+                pair.Single(r => r.IsNew).Name == "After" && pair.Single(r => r.Status == "Changed").Settings.Count == 1,
+                "ZIP pair matches relative paths and protects private fields");
+            var archiveRows = new BundleSelection();
+            archiveRows.LoadComparison(pair);
+            archiveRows.SelectVisible("", true, ["Changed", "New", "Removed"]);
+            var pairReport = Changelog.Markdown(oldZip, newZip, pair, archiveRows.SelectedPaths);
+            Check(pairReport.Contains(Path.GetFileName(oldZip)) && pairReport.Contains(Path.GetFileName(newZip))
+                && pairReport.Contains("\"old\"") && pairReport.Contains("\"new\"")
+                && !pairReport.Contains("\\u0022") && !pairReport.Contains("first-private")
+                && !pairReport.Contains("next-private") && !pairReport.Contains("old-player")
+                && pairReport.Contains("Removed config") && !archiveRows.Selected.Any(),
+                "ZIP changelog includes both filenames and readable quotes without live selections");
+            var literal = Changelog.Markdown(oldZip, newZip,
+                [new ModChange("x", "x", "x", false, [new SettingChange("k", @"\u0022", "a|b")])], ["x"]);
+            Check(literal.Contains(@"\\u0022") && !literal.Contains("a|b"), "Preserve literal escapes and table separators");
             var pending = ModScanner.Scan(root, new Dictionary<string, Decision>());
             var key = pending.Single(i => i.Name == "Alpha").Findings.Single().Fingerprint;
             var scan = ModScanner.Scan(root, new Dictionary<string, Decision> { [key] = Decision.Include });
