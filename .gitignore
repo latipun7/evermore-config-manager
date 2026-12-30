@@ -6,3 +6,4 @@ obj/
 AppPackages/
 TestResults/
 .nuget/
+/dist/

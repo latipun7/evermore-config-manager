@@ -23,6 +23,22 @@ dotnet run --project src/Desktop --no-build
 The desktop app runs unpackaged and includes the Windows App SDK runtime.
 Open Settings to configure the Mods folder, appearance and export privacy.
 
+## Publish a portable Windows x64 build
+
+Run `.\Publish.ps1` in PowerShell from the repository root with the .NET 10 SDK
+installed. The script builds Release, includes the .NET and Windows App SDK
+runtimes, copies third-party notices and QUICKSTART.txt, checks the layout,
+then creates a ZIP and SHA-256 checksum in `dist\`. Existing ZIPs are kept.
+Each build uses a fresh staging folder under `src\Desktop\bin\Portable`.
+Set the release version in Directory.Build.props before publishing a new version.
+
+Extract the ZIP into a fresh folder outside Mods. Launch
+`Evermore.ConfigManager.exe` with the other files in place. Share the whole
+ZIP and checksum. Never package your Mods folder, preferences or backups.
+The script does not sign binaries, create an installer or upload releases.
+Check the extracted build on a clean Windows x64 machine before public release.
+See [the regression guide](tests/README.md) and [quick start](QUICKSTART.txt).
+
 ## Locate and verify Mods
 
 At startup, the app checks Steam installation records, library folders

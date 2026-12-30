@@ -1,5 +1,7 @@
 ﻿# Project context
 
+Start with [the session handoff](docs/handoff.md) for the latest verified build, known gaps and next steps. Update it when handing work to a future session.
+
 Read [the product and UX decisions](docs/product-ux.md) before planning or changing application behavior. Use [the architecture notes](docs/architecture.md) for technical context and check current code for implementation status. Keep accepted product decisions up to date as the user revises them.
 
 ## Regression testing and TDD

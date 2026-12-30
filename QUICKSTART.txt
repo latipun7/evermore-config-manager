@@ -1,0 +1,31 @@
+﻿Evermore Config Manager 2.0 alpha | Windows x64
+
+1. Extract the entire ZIP into a writable folder outside Stardew Valley/Mods.
+   Keep the EXE, DLLs, Assets and all other files together.
+2. Run Evermore.ConfigManager.exe. This is a standalone desktop app.
+   You do not need the .NET SDK or a SMAPI companion.
+3. Check the Mods folder shown on Home. For a different installation, use
+   Settings > Choose Mods folder. Use Steam restores automatic detection.
+4. Before editing, close Stardew Valley and create a private backup under
+   Backups. Keep the ZIP private and outside the app folder.
+5. In Configs, select a mod and choose Edit settings or Edit original JSON.
+   Save config creates a verified backup. Discard cancels the draft.
+
+Compare
+Choose ZIP vs active mods, or ZIP vs ZIP (previous first, current second).
+Filter by status, select the rows you want and choose Save changelog.
+
+Sharing
+Review Settings > Export privacy and use Review keys in Configs. Under
+Distribution > Export bundle, check the desired rows and inspect the preview.
+Inspect the resulting ZIP before sharing. Private backups contain originals.
+
+Recovery and updates
+Restore only trusted ZIPs with the game closed. Close the app before updating.
+Extract the new version into a fresh folder. Preferences and automatic edit
+backups are stored under %LOCALAPPDATA%\Evermore\v2. Keep the old folder until
+you have checked the new build.
+
+Created by Latipun
+https://latipun.dev/
+https://www.nexusmods.com/profile/Latipun

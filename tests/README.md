@@ -49,3 +49,18 @@ The navigation test does not type into live editors, launch external files,
 change preferences, or save real configs. Test native control input, visual
 highlighting, theme changes, scaling, file pickers and process-state transitions
 separately in a disposable workspace. See the [UX checks](../docs/product-ux.md).
+
+## Portable package
+
+Run `.\Publish.ps1` from the root. Extract the new ZIP to a fresh folder and
+set `$folder` to that directory. Verify the extracted files, including the XBF
+and application PRI resources required to open the WinUI window.
+
+```powershell
+.\tests\Portable.ps1 -Folder $folder
+$app = Join-Path $folder 'Evermore.ConfigManager.exe'
+dotnet run --project tests/Smoke -- --desktop $app
+.\tests\DesktopNavigation.ps1 -Executable $app
+```
+
+The CLI can pass even if XAML resources are missing. Run both executable tests.
