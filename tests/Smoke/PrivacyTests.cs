@@ -1,4 +1,4 @@
-using System.Text;
+﻿using System.Text;
 using System.Text.Json;
 using Evermore.ConfigManager.Core;
 using Evermore.ConfigManager.Infrastructure;
@@ -86,6 +86,19 @@ internal static class PrivacyTests
             migrated.Apply(config, new Dictionary<string, Decision> { [fingerprint] = Decision.Exclude }, false);
             Check(File.ReadAllText(legacy) == fixture && new ReviewStore(temp.FullName).Current().Count == 0,
                 "Do not overwrite or reimport cleared legacy rules");
+            var exclusionsPath = Path.Combine(settings, "custom.json");
+            new ExportRules(["ApiKey"], ["private farm"]).Save(exclusionsPath);
+            var exclusions = ExportRules.Load(exclusionsPath).Compile();
+            Add("Custom", "custom", "{nested:{apikey:'test'}, farms:['private farm'],publicName:'Private Farm'}");
+            var custom = ModScanner.Scan(root, store.Current(), exclusions: exclusions).Single(i => i.Id == "custom");
+            var filtered = Encoding.UTF8.GetString(custom.BundleBytes());
+            Check(custom.Eligible && custom.ExcludedPaths.Count == 2 && !filtered.Contains("test")
+                && !filtered.Contains("private farm") && filtered.Contains("Private Farm")
+                && Encoding.UTF8.GetString(custom.OriginalBytes()).Contains("private farm"), "Custom export exclusions");
+            var previous = new Snapshot();
+            previous.Add(custom.Path, "{nested:{ApiKey:'old'}, farms:['private farm'],publicName:'Private Farm'}"u8.ToArray());
+            Check(Changelog.Compare([custom], previous).Single().Settings.Count == 0,
+                "Custom exclusions protect both sides of comparisons");
             Console.WriteLine("Mod scanner, privacy review, exclusions and legacy decisions passed.");
         }
         finally { temp.Delete(recursive: true); }

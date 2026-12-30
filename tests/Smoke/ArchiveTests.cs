@@ -1,4 +1,4 @@
-using System.IO.Compression;
+﻿using System.IO.Compression;
 using System.Text;
 using System.Text.Json;
 using Evermore.ConfigManager.Core;
@@ -61,6 +61,15 @@ internal static class ArchiveTests
             var scan = ModScanner.Scan(root, rules);
             var selection = new BundleSelection();
             selection.Update(root, scan);
+            selection.Rows.Single(r => r.Config.Id == "a").Comparison = "Changed";
+            selection.Rows.Single(r => r.Config.Name == "Beta").Comparison = "New";
+            Check(selection.Filter("", "Changed").Single().Config.Id == "a" &&
+                selection.Filter("Beta", "Changed").Length == 0, "Comparison filter intersects search");
+            selection.SelectVisible("", true, "New");
+            selection.SelectVisible("", true, "Changed");
+            selection.SelectVisible("", false, "Changed");
+            Check(selection.Selected.Single().Name == "Beta", "Filtered bulk actions preserve hidden choices");
+            selection.SelectVisible("", false);
             selection.SelectVisible("Alpha", true);
             selection.SelectVisible("Beta", true);
             selection.SelectVisible("Pending", true);

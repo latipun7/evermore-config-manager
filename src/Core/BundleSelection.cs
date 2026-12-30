@@ -1,4 +1,4 @@
-using System.ComponentModel;
+﻿using System.ComponentModel;
 
 namespace Evermore.ConfigManager.Core;
 
@@ -6,6 +6,18 @@ public sealed class BundleRow(ModConfig config) : INotifyPropertyChanged
 {
     public ModConfig Config { get; } = config;
     public string? Comparison { get; set; }
+    public bool ShowSelection { get; private set; }
+    private bool showComparison;
+    public string StatusLabel => showComparison && Comparison != null ? Comparison : Config.Status.ToString();
+
+    public void SetDisplay(bool multiSelect, bool compare)
+    {
+        ShowSelection = multiSelect;
+        showComparison = compare;
+        PropertyChanged?.Invoke(this, new(nameof(ShowSelection)));
+        PropertyChanged?.Invoke(this, new(nameof(StatusLabel)));
+    }
+
     public event PropertyChangedEventHandler? PropertyChanged;
 
     private bool selected;
@@ -35,13 +47,15 @@ public sealed class BundleSelection
         Rows = items.Select(item => new BundleRow(item) { Selected = previous.Contains(item.Path) }).ToArray();
     }
 
-    public BundleRow[] Filter(string query) => Rows.Where(row =>
+    public BundleRow[] Filter(string query, string? status = null) => Rows
+        .Where(row => status == null || row.Comparison == status)
+        .Where(row =>
         row.Config.Name.Contains(query, StringComparison.OrdinalIgnoreCase) ||
         row.Config.Path.Contains(query, StringComparison.OrdinalIgnoreCase) ||
         row.Config.Id?.Contains(query, StringComparison.OrdinalIgnoreCase) == true).ToArray();
 
-    public void SelectVisible(string query, bool selected)
+    public void SelectVisible(string query, bool selected, string? status = null)
     {
-        foreach (var row in Filter(query)) row.Selected = selected;
+        foreach (var row in Filter(query, status)) row.Selected = selected;
     }
 }

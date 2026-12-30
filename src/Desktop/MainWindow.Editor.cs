@@ -12,14 +12,25 @@ public sealed partial class MainWindow
     {
         if (active is not { } root || CurrentConfig is not { } item || RestorePlan.GameRunning()) return;
         using var reader = new StreamReader(new MemoryStream(item.OriginalBytes()));
-        var input = new TextBox
+        var original = reader.ReadToEnd();
+        SettingsDraft? draft = null;
+        if (ReferenceEquals(sender, SettingsEditorButton))
         {
-            Text = reader.ReadToEnd(), AcceptsReturn = true, TextWrapping = TextWrapping.Wrap,
-            FontFamily = new FontFamily("Cascadia Mono"), MinHeight = 160, MaxHeight = 320,
-            IsSpellCheckEnabled = false, IsTextPredictionEnabled = false, Header = item.Name
-        };
-        var initial = input.Text;
-        ScrollViewer.SetVerticalScrollBarVisibility(input, ScrollBarVisibility.Auto);
+            try { draft = new SettingsDraft(original); }
+            catch (Exception ex) when (ex is System.Text.Json.JsonException or NotSupportedException or InvalidOperationException)
+            {
+                EditStatus.Text = "Use Edit original JSON for nonstandard JSON or more than 250 fields.";
+                return;
+            }
+            if (draft.Fields.Count == 0)
+            {
+                EditStatus.Text = "No editable values found. Use Edit original JSON to add settings.";
+                return;
+            }
+        }
+        var input = draft == null ? JsonView(original, false) : null;
+        var initial = input == null ? null : ReadJson(input);
+        Control surface = draft == null ? input! : BuildForm(draft, item.Name);
         var message = new TextBlock
         {
             Text = "Contains original private values. Saving writes UTF-8 after verifying a private backup.",
@@ -28,21 +39,31 @@ public sealed partial class MainWindow
         var dialog = new ContentDialog
         {
             XamlRoot = Content.XamlRoot, RequestedTheme = Root.ActualTheme,
-            Content = new StackPanel { Spacing = 10, Children = { input, message } },
-            PrimaryButtonText = "Save config", CloseButtonText = "Discard"
+            Content = new StackPanel { Spacing = 10, Children = { surface, message } },
+            PrimaryButtonText = "Save config", CloseButtonText = "Discard",
+            PrimaryButtonStyle = (Style)Application.Current.Resources["AccentButtonStyle"]
         };
-        editor = input;
+        if (!SystemAccent.IsOn) dialog.Resources.MergedDictionaries.Add(CreateAccentResources());
+        bool saved = false;
+        editor = surface;
         editDialog = dialog;
         UpdateGame();
         dialog.PrimaryButtonClick += async (_, click) =>
         {
-            if (input.Text == initial) return;
+            if (draft?.Fields.Any(field => !field.Valid) == true)
+            {
+                message.Text = "Correct invalid numbers before saving. Use a period as the decimal separator.";
+                click.Cancel = true;
+                return;
+            }
+            if (draft == null ? ReadJson(input!) == initial : !draft.Fields.Any(field => field.Changed)) return;
             var deferral = click.GetDeferral();
             RestorePlan? plan = null;
             try
             {
-                var json = input.Text;
-                input.IsEnabled = false;
+                var json = draft?.Render() ?? ReadJson(input!).ReplaceLineEndings(Environment.NewLine);
+                savingEdit = true;
+                surface.IsEnabled = false;
                 message.Text = "Validating config and backing up the original…";
                 await Task.Run(() =>
                 {
@@ -51,6 +72,7 @@ public sealed partial class MainWindow
                     Directory.CreateDirectory(folder);
                     plan.Execute();
                 });
+                saved = true;
                 EditStatus.Text = $"Saved {item.Name}. Private backup: {plan!.BackupPath}";
             }
             catch (Exception ex) when (ArchiveError(ex))
@@ -64,13 +86,15 @@ public sealed partial class MainWindow
             }
             finally
             {
-                input.IsEnabled = true;
+                savingEdit = false;
+                UpdateGame();
                 deferral.Complete();
             }
         };
         try
         {
-            if (await dialog.ShowAsync() == ContentDialogResult.Primary && input.Text != initial)
+            await dialog.ShowAsync();
+            if (saved)
                 await ScanAsync();
         }
         finally
@@ -78,5 +102,54 @@ public sealed partial class MainWindow
             editor = null;
             editDialog = null;
         }
+    }
+
+    private static ScrollViewer BuildForm(SettingsDraft draft, string name)
+    {
+        var summary = new TextBlock { TextWrapping = TextWrapping.Wrap };
+        var rows = new StackPanel { Spacing = 14, Padding = new Thickness(0, 0, 14, 0) };
+        void Refresh() => summary.Text = $"{name} · {draft.Fields.Count} settings · {draft.Fields.Count(f => f.Changed)} pending";
+        Refresh();
+        rows.Children.Add(summary);
+        foreach (var field in draft.Fields)
+        {
+            var group = new StackPanel { Spacing = 4 };
+            var reset = new Button { Content = "Undo", Visibility = Visibility.Collapsed };
+            var warning = new TextBlock { Text = "Enter a JSON number, for example 1.5.", Visibility = Visibility.Collapsed };
+            void Change(string value)
+            {
+                field.Value = value;
+                reset.Visibility = field.Changed ? Visibility.Visible : Visibility.Collapsed;
+                warning.Visibility = field.Valid ? Visibility.Collapsed : Visibility.Visible;
+                Refresh();
+            }
+            if (field.Type is System.Text.Json.JsonTokenType.True or System.Text.Json.JsonTokenType.False)
+            {
+                var toggle = new ToggleSwitch { Header = field.Label, IsOn = field.Value == "true" };
+                toggle.Toggled += (_, _) => Change(toggle.IsOn ? "true" : "false");
+                reset.Click += (_, _) => { field.Reset(); toggle.IsOn = field.Value == "true"; };
+                group.Children.Add(toggle);
+            }
+            else
+            {
+                var number = field.Type == System.Text.Json.JsonTokenType.Number;
+                var box = new TextBox
+                {
+                    Header = number ? field.Label + "  ·  Number" : field.Label,
+                    AcceptsReturn = !number && field.Value.IndexOfAny(['\r', '\n']) >= 0,
+                    TextWrapping = TextWrapping.Wrap, Text = field.Value,
+                    IsSpellCheckEnabled = false, IsTextPredictionEnabled = false
+                };
+                var initialText = box.Text;
+                var initialValue = field.Value;
+                box.TextChanged += (_, _) => Change(box.Text == initialText ? initialValue : box.Text);
+                reset.Click += (_, _) => box.Text = initialText;
+                group.Children.Add(box);
+            }
+            group.Children.Add(warning);
+            group.Children.Add(reset);
+            rows.Children.Add(group);
+        }
+        return new ScrollViewer { Content = rows, MaxHeight = 400, MinWidth = 275 };
     }
 }

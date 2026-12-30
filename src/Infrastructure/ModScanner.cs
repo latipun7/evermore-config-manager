@@ -1,4 +1,4 @@
-using System.Text.Json;
+﻿using System.Text.Json;
 using Evermore.ConfigManager.Core;
 
 namespace Evermore.ConfigManager.Infrastructure;
@@ -6,7 +6,7 @@ namespace Evermore.ConfigManager.Infrastructure;
 public static class ModScanner
 {
     public static IReadOnlyList<ModConfig> Scan(string root, IReadOnlyDictionary<string, Decision> rules,
-        CancellationToken token = default)
+        CancellationToken token = default, ExportExclusions? exclusions = null)
     {
         var items = new List<ModConfig>();
         long total = 0;
@@ -29,7 +29,7 @@ public static class ModScanner
             try
             {
                 var manifest = Read(Path.Combine(Path.GetDirectoryName(file)!, "manifest.json"));
-                items.Add(new(root, path, manifest, Read(file), rules));
+                items.Add(new(root, path, manifest, Read(file), rules, exclusions));
             }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException)
             {

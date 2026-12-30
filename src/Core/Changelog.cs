@@ -1,4 +1,4 @@
-using System.Text;
+﻿using System.Text;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 
@@ -25,6 +25,7 @@ public static class Changelog
                 var before = (JObject)original.DeepClone();
                 var after = Snapshot.Parse(item.BundleBytes())!;
                 var empty = new Dictionary<string, Decision>();
+                item.Exclusions.Remove(before);
                 Privacy.Review(before, "", empty, mask: true);
                 Privacy.Review(after, "", empty, mask: true);
                 Diff(before, after, "", changes);

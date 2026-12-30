@@ -15,9 +15,19 @@ public sealed partial class MainWindow
     public MainWindow()
     {
         InitializeComponent();
+        var version = System.Reflection.CustomAttributeExtensions.GetCustomAttribute<System.Reflection.AssemblyInformationalVersionAttribute>(
+            typeof(MainWindow).Assembly)?.InformationalVersion.Split('+')[0];
+        BuildVersion.Text = $"Version {version} · Windows x64 · .NET {Environment.Version}";
+        DataPath.Text = $"Preferences and edit backups: {Path.GetDirectoryName(appearanceFile)}";
         AppWindow.SetIcon(Path.Combine(AppContext.BaseDirectory, "Assets", "Evermore.ico"));
         if (Microsoft.UI.Composition.SystemBackdrops.MicaController.IsSupported())
             SystemBackdrop = new MicaBackdrop();
+        // Keep the scroll extent independent of the selected mod and its path length.
+        Workspace.SizeChanged += (_, args) =>
+        {
+            Surface.Width = args.NewSize.Width;
+            PageContent.Width = Math.Clamp(args.NewSize.Width - 56, 0, 1080);
+        };
         Browser.SizeChanged += (_, _) => UpdateLayoutMode();
         Nav.SelectedItem = HomeLink;
         int choice = 0;
@@ -39,17 +49,18 @@ public sealed partial class MainWindow
     }
 
     private ContentDialog? editDialog;
-    private TextBox? editor;
+    private Control? editor;
+    private bool savingEdit;
 
     private void UpdateGame()
     {
         var running = RestorePlan.GameRunning();
-        EditButton.IsEnabled = !running && PreviewButton.IsEnabled && CurrentConfig?.Status != Core.ConfigStatus.Duplicate;
+        SettingsEditorButton.IsEnabled = EditButton.IsEnabled = !running && PreviewButton.IsEnabled && CurrentConfig?.Status != Core.ConfigStatus.Duplicate;
         if (editor != null && editDialog != null)
         {
-            editor.IsReadOnly = running;
-            editDialog.IsPrimaryButtonEnabled = !running;
-            editDialog.Title = running ? "Game running · Editing locked" : "Edit original JSON";
+            editor.IsEnabled = !running && !savingEdit;
+            editDialog.IsPrimaryButtonEnabled = !running && !savingEdit;
+            editDialog.Title = running ? "Game running · Editing locked" : editor is RichEditBox ? "Edit original JSON" : "Edit settings";
         }
         GameState.Text = running ? "Stardew Valley is running. Close the game to edit or restore configs." : "Game closed";
         RestoreButton.IsEnabled = !running && active != null;
@@ -74,23 +85,59 @@ public sealed partial class MainWindow
             bar.ButtonPressedBackgroundColor = text;
             bar.ButtonPressedForegroundColor = background;
         }
-        var pink = new SolidColorBrush(dark ? Windows.UI.Color.FromArgb(255,255,135,157)
-            : Windows.UI.Color.FromArgb(255,191,33,69));
-        if (SystemAccent.IsOn) Brand.ClearValue(TextBlock.ForegroundProperty);
-        else Brand.Foreground = pink;
-        foreach (var button in new[] { ScanButton, ExportButton })
+        var panel = dark ? Windows.UI.Color.FromArgb(255, 19, 22, 30) : Windows.UI.Color.FromArgb(255, 250, 249, 245);
+        Workspace.Background = new SolidColorBrush(panel);
+        FadeEnd.Color = panel;
+        panel.A = 145;
+        FadeMiddle.Color = panel;
+        panel.A = 0;
+        FadeStart.Color = panel;
+        ApplyControlAccent();
+    }
+
+    private readonly ResourceDictionary evermoreAccent = CreateAccentResources();
+
+    private static ResourceDictionary CreateAccentResources()
+    {
+        var resources = new ResourceDictionary();
+        resources.ThemeDictionaries["Light"] = Palette(191, 33, 69);
+        resources.ThemeDictionaries["Default"] = Palette(255, 135, 157);
+        resources.ThemeDictionaries["HighContrast"] = new ResourceDictionary();
+        return resources;
+
+        static ResourceDictionary Palette(byte r, byte g, byte b)
         {
-            if (SystemAccent.IsOn)
+            var brushes = new ResourceDictionary();
+            SolidColorBrush Tint(byte alpha) => new(Windows.UI.Color.FromArgb(alpha, r, g, b));
+            brushes["NavigationViewSelectionIndicatorForeground"] = Tint(255);
+            foreach (var (state, opacity, selection) in new (string, byte, byte)[]
+                     { ("", 255, 32), ("PointerOver", 228, 48), ("Pressed", 204, 64) })
             {
-                button.ClearValue(Control.BackgroundProperty);
-                button.ClearValue(Control.ForegroundProperty);
+                var fill = Tint(opacity);
+                foreach (var prefix in new[] { "AccentButtonBackground", "CheckBoxCheckBackgroundFillChecked",
+                    "CheckBoxCheckBackgroundStrokeChecked", "ToggleSwitchFillOn", "ToggleSwitchStrokeOn" })
+                    brushes[prefix + state] = fill;
+                brushes["ListViewItemSelectionIndicator" + state + "Brush"] = fill;
+                brushes["ListViewItemBackgroundSelected" + state] = Tint(selection);
             }
-            else
-            {
-                button.Background = pink;
-                button.Foreground = new SolidColorBrush(dark ? Microsoft.UI.Colors.Black : Microsoft.UI.Colors.White);
-            }
+            return brushes;
         }
+    }
+
+    private void ApplyControlAccent()
+    {
+        var dictionaries = Root.Resources.MergedDictionaries;
+        bool enabled = !SystemAccent.IsOn;
+        Brand.Foreground = new SolidColorBrush(enabled ? Windows.UI.Color.FromArgb(255, 255, 135, 157)
+            : Microsoft.UI.Colors.White);
+        if (dictionaries.Contains(evermoreAccent) == enabled) return;
+        if (enabled) dictionaries.Add(evermoreAccent);
+        else dictionaries.Remove(evermoreAccent);
+
+        // Refresh existing template state brushes after switching accent providers.
+        if (!Root.IsLoaded) return;
+        Nav.RequestedTheme = Root.ActualTheme == ElementTheme.Dark ? ElementTheme.Light : ElementTheme.Dark;
+        Nav.RequestedTheme = ElementTheme.Default;
     }
 
     private void AppearanceChanged(object sender, RoutedEventArgs args)
@@ -112,7 +159,7 @@ public sealed partial class MainWindow
     private void UpdateLayoutMode()
     {
         bool wide = Browser.ActualWidth >= 740;
-        DetailsColumn.Width = wide ? new GridLength(0.85, GridUnitType.Star) : new GridLength(0);
+        DetailsColumn.Width = wide ? new GridLength(ComparisonDetails.Visibility == Visibility.Visible ? 1.25 : 0.85, GridUnitType.Star) : new GridLength(0);
         Grid.SetColumn(Details, wide ? 1 : 0);
         Grid.SetRow(Details, wide ? 0 : 1);
     }
@@ -120,12 +167,32 @@ public sealed partial class MainWindow
     private void Shortcut(object sender, RoutedEventArgs args) =>
         Nav.SelectedItem = ((Button)sender).Tag switch
         {
-            "Configs" => ConfigLink, "Compare" => CompareLink, _ => ArchiveLink
+            "Settings" => PreferencesLink, "Configs" => ConfigLink, "Compare" => CompareLink, _ => ArchiveLink
         };
+
+    private void CopyDiagnostics(object sender, RoutedEventArgs args)
+    {
+        var details = string.Join(Environment.NewLine,
+            $"Evermore Config Manager · {BuildVersion.Text}",
+            $"Windows build: {Environment.OSVersion.Version}",
+            $"Theme: {Root.RequestedTheme} ({Root.ActualTheme})",
+            $"Accent: {(SystemAccent.IsOn ? "Windows" : "Evermore")}");
+        try
+        {
+            var data = new Windows.ApplicationModel.DataTransfer.DataPackage();
+            data.SetText(details);
+            Windows.ApplicationModel.DataTransfer.Clipboard.SetContent(data);
+            DiagnosticStatus.Text = "Diagnostics copied. No file paths, mod names or config values included.";
+        }
+        catch (Exception ex) when (ex is System.Runtime.InteropServices.COMException or UnauthorizedAccessException)
+        {
+            DiagnosticStatus.Text = "Clipboard unavailable. Try again or copy the version above.";
+        }
+    }
 
     private void Navigate(NavigationView sender, NavigationViewSelectionChangedEventArgs args)
     {
-        if (args.SelectedItem is not NavigationViewItem page || Workspace == null) return;
+        if (args.SelectedItem is not NavigationViewItem page || page == DistributionGroup || Workspace == null) return;
         static Visibility Show(bool visible) => visible ? Visibility.Visible : Visibility.Collapsed;
         var home = page == HomeLink;
         var compare = page == CompareLink;
@@ -136,14 +203,33 @@ public sealed partial class MainWindow
         PageTitle.Text = about ? "Evermore Config Manager 2.0" : page.Content.ToString();
         Hero.Visibility = Show(home || about);
         Dashboard.Visibility = Show(home);
-        GameState.Visibility = LocationPanel.Visibility = Show(!settings && !about);
+        PageTitle.Visibility = Show(!home);
+        PageContent.Margin = new Thickness(0, home ? 0 : 24, 0, 24);
+        LocationPanel.Visibility = Show(settings);
+        MissingFolder.Visibility = Show(!settings && !about);
+        GameState.Visibility = Show(home || backup || page == ConfigLink);
+        ScanStatus.Visibility = Show(home || settings || page == ConfigLink);
+        BulkActions.Visibility = Show(compare || export);
+        foreach (var row in selection.Rows) row.SetDisplay(compare || export, compare);
         Preferences.Visibility = Show(settings);
-        EditStatus.Visibility = Browser.Visibility = Show(compare || export || page == ConfigLink);
+        AboutPanel.Visibility = Show(about);
+        Browser.Visibility = Show(compare || export || page == ConfigLink);
+        EditStatus.Visibility = ConfigDetails.Visibility = Show(page == ConfigLink);
+        ExportDetails.Visibility = Show(export);
+        StatusFilter.Visibility = Show(compare);
+        ComparisonDetails.Visibility = CompareStatus.Visibility = Show(compare);
+        if (Browser.Visibility == Visibility.Visible)
+        {
+            if (StatusFilter.SelectedIndex > 0) RefreshList();
+            if (compare) UpdateDiff();
+            if (export) UpdateBundlePreview();
+        }
         ArchiveActions.Visibility = ArchiveStatus.Visibility = Show(backup || export);
         ExportButton.Visibility = Show(export);
         BackupButton.Visibility = RestoreButton.Visibility = Show(backup);
-        CompareButton.Visibility = ChangelogButton.Visibility = Diff.Visibility = Show(compare);
-        OperationStatus.Visibility = Show(compare || backup);
+        CompareButton.Visibility = ChangelogButton.Visibility = Show(compare);
+        ZipActions.Visibility = Show(compare || backup);
+        OperationStatus.Visibility = Show(backup);
         UpdateLayoutMode();
         Workspace.ChangeView(null, 0, null, true);
     }

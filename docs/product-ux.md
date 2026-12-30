@@ -24,7 +24,7 @@ Compare a clearly named baseline with the current configuration. In Settings vie
 
 ## 3. Home, workspace and write protection
 
-Open Home first. Show the collection landscape, game and Mods status, scan counts, changes against an identified baseline, privacy findings, quick access to browsing, backup and restore, and recent activity. Use honest empty states when data is unavailable. Combine global navigation with a focused mod workspace. Direct editing should bring the convenience of Generic Mod Config Menu (GMCM) to desktop.
+Open Home first. Extend the landscape to the top and both side edges of the workspace and fade its bottom into the themed surface. Show the current Mods path and discovery source on Home. Keep folder selection and Steam reset in Settings only, with a folder icon on the picker. When detection fails, link directly to Settings. Separate the mod name, secondary path and status badge. Reserve bulk selection for Compare and Export. Show the collection landscape, game and Mods status, scan counts, changes against an identified baseline, privacy findings, quick access to browsing, backup and restore, and recent activity. Use honest empty states when data is unavailable. Combine global navigation with a focused mod workspace. Direct editing should bring the convenience of Generic Mod Config Menu (GMCM) to desktop.
 
 While Stardew Valley or SMAPI is running, lock live editing, saves, resets, profile application and ZIP restore across UI and CLI. Keep disabled actions visible with an explanation. Monitor game state without requiring restart and recheck immediately before each write. Scanning, viewing, comparison, privacy review, private backups and public exports remain available. Detect external changes before overwrite. Back up before writes and retain restore recovery information. Keep private originals separate from reviewed distribution bundles.
 
@@ -53,7 +53,7 @@ Use Evermore Config Manager as the official name, Evermore as the wordmark and C
 
 Use artwork on Home, onboarding, empty states, About and selected success states. Aim for roughly 85% native interface and 15% cozy personality. Target morning mist, daylight greenery, pink sunset and starry night variants by local time for 2.0. Seasonal variations can follow. Use Manrope ExtraBold for the wordmark, Bold and SemiBold for headings, Segoe UI Variable for controls and body, Cascadia Mono for JSON, diffs and technical values.
 
-Default to System with Evermore Pink. Support Light, Dark and Windows accent independently. The native title bar, caption buttons and inactive window must follow the effective theme, including live system changes. Respect high contrast. Curated themes can follow later.
+Default to System with Evermore Accent. Support Light, Dark and Windows Accent independently. Apply the chosen accent to primary controls, hover and pressed states, checkboxes and selection indicators. Keep the mod list and actions stationary when selection changes. Blend Home artwork across the full hero width with a gradient behind the wordmark. The native title bar, caption buttons and inactive window must follow the effective theme, including live system changes. Respect high contrast. Curated themes can follow later.
 
 Use subtle navigation fades, sliding inspector, smooth pane resizing, native toggles, save checkmarks, initial counter transitions, loading skeletons when useful and brief diff highlights. Keep ambient animation lightweight and pause it while inactive. Honor Windows reduced motion.
 
@@ -62,3 +62,36 @@ Use subtle navigation fades, sliding inspector, smooth pane resizing, native tog
 Prioritize Home and Configs, then standalone editing and comparison. The broader roadmap includes profiles, merge, multiple workspaces and companion research. The full scope has no single release commitment.
 
 For appearance changes, launch in System, switch Windows between light and dark, force the opposite app theme, change Windows again, deactivate and reactivate the window, then restart. Verify caption text, controls, hover states, contrast themes and independent accent selection. Check narrow and wide windows, keyboard focus, scaling and reduced motion. Exercise safety checks with disposable fixtures only.
+
+## Review follow-up — privacy, JSON and About
+
+Keep Settings focused on the Mods location, appearance and export privacy. Show
+built-in detection categories, actual findings and exclusions without exposing
+raw values. Custom key and string exclusions take precedence over remembered
+inclusions. Apply them to comparison baselines as well as public bundles. Keep
+private backups complete. The prototype file picker has no role in Settings.
+
+Use a shared monospace, syntax-highlighted view for original JSON preview and
+editing. Preserve comments and avoid writes on open or discard. About identifies
+Latipun, version and platform, links to latipun.dev, the Nexus profile and
+Evermore Collection, and explains local storage, backup recovery and credits.
+
+Distribution is an expand/collapse group only. Keep the current page active until
+a child is selected. Place Export bundle ZIP above search, aligned with Compare ZIP.
+About includes release notes, manual update checking, issue reporting guidance
+and copyable diagnostics limited to version, runtime, OS and appearance. Until a
+dedicated release feed and tracker are configured, use the creator's Nexus profile
+for manual checks and contact. Never report update status without a verified source.
+
+Configs owns editing and privacy review. Compare is read-only and uses its right
+pane for the selected mod's masked setting diff, with ZIP and current values
+clearly labeled. Explain missing baselines, blocked configs, new files and no
+visible changes. Automatically focus the first visible changed mod after a
+comparison without altering the checked rows used for changelog export.
+
+Use the active accent for Save config and a neutral style for Discard. Export
+uses a bundle preview instead of editing controls. Show selected totals, excluded
+keys, per-mod eligibility and review decisions without raw values. Allow adding
+or removing eligible configs and direct blocked items to Configs. On Compare,
+combine text search with All mods, Changed only, New only or Unchanged only.
+Bulk selection affects visible rows only, with hidden selections counted separately.

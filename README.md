@@ -21,13 +21,12 @@ dotnet run --project src/Desktop --no-build
 ```
 
 The desktop app runs unpackaged and includes the Windows App SDK runtime.
-In Settings, choose a local file and verify its name and full path. Open the picker
-again and cancel. The previous selection should remain visible.
+Open Settings to configure the Mods folder, appearance and export privacy.
 
 ## Locate and verify Mods
 
 At startup, the app checks Steam installation records, library folders
-and the Stardew Valley manifest (413150). Use **Choose Mods folder** for
+and the Stardew Valley manifest (413150). In Settings, use **Choose Mods folder** for
 a custom deployment or **Use Steam** to return to automatic discovery.
 An existing manual selection wins. A missing selection falls back to Steam.
 The app reads the legacy folder preference until a v2 choice exists.
@@ -53,7 +52,7 @@ may have been regenerated. Never delete a file based on that label alone.
 
 ## Review configurations
 
-Choose **Scan configs** to read manifests and configuration files from the
+Choose **Refresh** on Home to read manifests and configuration files from the
 active folder. Search by name, relative path or UniqueID. **Preview original
 JSON** shows unfiltered local data, including excluded values. Avoid screen
 sharing while previewing. Review never edits deployed files.
@@ -182,3 +181,20 @@ Each save verifies a private ZIP in %LOCALAPPDATA%\Evermore\v2\Backups
 before writing, then rescans. Keep backups private. If the file changed
 externally, copy any edits you need to keep before discarding and rescanning.
 Use Backups > Restore ZIP with the corresponding backup to recover the original.
+
+## Export privacy
+
+Settings shows built-in checks and the current scan results by mod and property path.
+Pending findings block the entire config until reviewed. Custom rules remove matched
+properties from public bundles and both sides of comparisons, even if previously
+included. Original files and private backups retain all values.
+
+Enter one key name (case insensitive) or string value (case sensitive) per line.
+Entries are trimmed. Matching is exact. A matching array element excludes the array
+property. Choose **Save rules and rescan** to apply changes. Rules are stored as
+plain text in `%LOCALAPPDATA%\Evermore\v2\export-exclusions.json`. Use key names
+for secrets. Never paste credentials into the rules list.
+
+Preview and Edit show original private data. Standard JSON is indented for display.
+Editing and saving can reformat the file. Relaxed JSON keeps its original formatting.
+Highlighting is limited to 150,000 displayed characters.

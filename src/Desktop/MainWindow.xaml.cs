@@ -8,10 +8,6 @@ namespace Evermore.ConfigManager;
 
 public sealed partial class MainWindow : Window
 {
-    public MainViewModel ViewModel { get; } = new();
-
-
-
     private string? detected;
     private string? active;
     private IReadOnlyList<ModConfig> items = [];
@@ -23,6 +19,7 @@ public sealed partial class MainWindow : Window
 
     private async void LoadLocation(object sender, RoutedEventArgs args)
     {
+        LoadRules();
         try
         {
             var location = await Task.Run(SteamLocations.Resolve);
@@ -32,6 +29,7 @@ public sealed partial class MainWindow : Window
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
+            ShowFolder(null);
             FolderStatus.Text = "Steam discovery failed. Choose a Mods folder.";
         }
         FolderActions.Visibility = Visibility.Visible;
@@ -41,6 +39,9 @@ public sealed partial class MainWindow : Window
     {
         EditStatus.Text = "";
         active = saved ?? detected;
+        MissingFolder.IsOpen = active == null;
+        LocationTitle.Text = active == null ? "No active Mods folder" : saved == null ? "Mods folder · Steam" : "Mods folder · Manual";
+        HomeFolder.Text = active ?? "";
         ScanButton.IsEnabled = active != null;
         UpdateGame();
         TotalCount.Text = EligibleCount.Text = BlockedCount.Text = "—";
@@ -53,24 +54,43 @@ public sealed partial class MainWindow : Window
 
     private void Filter(object sender, TextChangedEventArgs args) => RefreshList();
 
+    private string? ComparisonFilter => ReferenceEquals(Nav.SelectedItem, CompareLink) && baseline != null
+        ? (StatusFilter.SelectedItem as ComboBoxItem)?.Tag as string : null;
+
+    private void FilterComparison(object sender, SelectionChangedEventArgs args) => RefreshList();
+
     private void RefreshList()
     {
         if (Configs == null) return;
-        Configs.ItemsSource = selection.Filter(Search.Text.Trim());
+        var previous = Configs.SelectedItem as BundleRow;
+        var visible = selection.Filter(Search.Text.Trim(), ComparisonFilter);
+        Configs.ItemsSource = visible;
+        if (previous != null && visible.Contains(previous)) Configs.SelectedItem = previous;
+        else if (ComparisonFilter != null) Configs.SelectedItem = visible.FirstOrDefault();
+        if (ComparisonDetails.Visibility == Visibility.Visible) UpdateDiff();
         UpdateCount();
     }
 
     private void BindScan()
     {
-        if (baseline != null) OperationStatus.Text = "Scan updated. Compare again to refresh the changelog.";
+        CompareStatus.Text = baseline == null ? "Choose a ZIP to compare its settings with the active mods." : "Scan updated. Compare again to refresh the changelog.";
         baseline = null;
+        StatusFilter.IsEnabled = false;
+        StatusFilter.SelectedIndex = 0;
         comparison = [];
-        Diff.ItemsSource = null;
+        UpdateDiff();
+        var results = items.SelectMany(item => item.ExcludedPaths.Select(path => $"{item.Name} · {path} — Excluded by rule")
+            .Concat(item.Findings.Select(f => $"{item.Name} · {f.Path} — {f.Reason} · {f.Decision}"))).ToArray();
+        PrivacySummary.Text = $"Scan results · {results.Length} findings and exclusions";
+        PrivacyResults.ItemsSource = results;
 
         CompareButton.IsEnabled = items.Any(i => i.Eligible);
         selection.Update(active, items);
         foreach (var row in selection.Rows)
-            row.PropertyChanged += (_, _) => { if (!bulkChange) UpdateCount(); };
+        {
+            row.SetDisplay(ReferenceEquals(Nav.SelectedItem, CompareLink) || ReferenceEquals(Nav.SelectedItem, ExportLink), ReferenceEquals(Nav.SelectedItem, CompareLink));
+            row.PropertyChanged += (_, e) => { if (!bulkChange && e.PropertyName == nameof(BundleRow.Selected)) UpdateCount(); };
+        }
         BackupButton.IsEnabled = items.Any(item => item.Status != ConfigStatus.Invalid);
         RefreshList();
     }
@@ -78,8 +98,9 @@ public sealed partial class MainWindow : Window
     private void UpdateCount()
     {
         var count = selection.Selected.Count();
-        var hidden = count - selection.Filter(Search.Text.Trim()).Count(row => row.Selected);
-        SelectionCount.Text = $"{count} selected · {hidden} hidden";
+        var hidden = count - selection.Filter(Search.Text.Trim(), ComparisonFilter).Count(row => row.Selected);
+        SelectionCount.Text = $"{Configs.Items.Count} shown · {count} selected · {hidden} hidden";
+        UpdateBundlePreview();
         ExportButton.IsEnabled = count > 0;
         ChangelogButton.IsEnabled = count > 0 && baseline != null;
     }
@@ -90,7 +111,7 @@ public sealed partial class MainWindow : Window
     private void SetVisible(bool value)
     {
         bulkChange = true;
-        try { selection.SelectVisible(Search.Text.Trim(), value); }
+        try { selection.SelectVisible(Search.Text.Trim(), value, ComparisonFilter); }
         finally { bulkChange = false; }
         UpdateCount();
     }
@@ -101,9 +122,11 @@ public sealed partial class MainWindow : Window
         ModTitle.Text = mod?.Name ?? "Select a mod";
         ModIdentity.Text = mod == null ? "" : $"{mod.Id}\n{mod.Path}";
         ModPrivacy.Text = mod == null
-            ? "Select a row for details. Check boxes to include configs in an export."
+            ? "Select a mod to inspect its settings and privacy findings."
             : $"{mod.Status} · {mod.Findings.Length} privacy findings";
-        Diff.ItemsSource = comparison.FirstOrDefault(c => c.Path == mod?.Path)?.Settings;
+        UpdateDiff();
+        UpdateBundlePreview();
+        ExportScroll.ChangeView(null, 0, null, true);
         PreviewButton.IsEnabled = CurrentConfig is ModConfig { Status: not ConfigStatus.Invalid };
         UpdateGame();
         ReviewButton.IsEnabled = CurrentConfig is ModConfig
@@ -114,15 +137,10 @@ public sealed partial class MainWindow : Window
     {
         if (CurrentConfig is not ModConfig item) return;
         using var reader = new StreamReader(new MemoryStream(item.OriginalBytes()));
-        var preview = new TextBox
-        {
-            Text = reader.ReadToEnd(), IsReadOnly = true, AcceptsReturn = true,
-            TextWrapping = TextWrapping.Wrap, MaxHeight = 360
-        };
-        ScrollViewer.SetVerticalScrollBarVisibility(preview, ScrollBarVisibility.Auto);
+        var preview = JsonView(reader.ReadToEnd(), true);
         await new ContentDialog
         {
-            XamlRoot = Content.XamlRoot, Title = "Original JSON · May contain private values",
+            XamlRoot = Content.XamlRoot, RequestedTheme = Root.ActualTheme, Title = "Original JSON · May contain private values",
             Content = preview, CloseButtonText = "Close"
         }.ShowAsync();
     }
@@ -140,15 +158,17 @@ public sealed partial class MainWindow : Window
         ScanStatus.Text = "Scanning configurations…";
         try
         {
-            items = await Task.Run(() => ModScanner.Scan(root, reviews.Current()));
+            var rules = ExportRules.Load(RulePath);
+            items = await Task.Run(() => ModScanner.Scan(root, reviews.Current(), exclusions: rules.Compile()));
+            appliedRules = rules;
             TotalCount.Text = items.Count.ToString();
             EligibleCount.Text = items.Count(i => i.Eligible).ToString();
             BlockedCount.Text = items.Count(i => !i.Eligible).ToString();
-            ScanStatus.Text = $"{items.Count} configs · {items.Count(i => !i.Eligible)} blocked. Ready does not guarantee privacy.";
+            ScanStatus.Text = $"Last scan {DateTime.Now:t} · Review private values before sharing.";
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException)
         {
-            ScanStatus.Text = "Scan failed. Check folder access, file sizes and rules.json.";
+            ScanStatus.Text = "Scan failed. Check folder access, file sizes and privacy rules.";
         }
         finally
         {
@@ -203,12 +223,13 @@ public sealed partial class MainWindow : Window
         }
     }
 
-    private void SaveFolder(string? path)
+    private async void SaveFolder(string? path)
     {
         try
         {
             SteamLocations.Discovery.Save(path);
             ShowFolder(path);
+            await ScanAsync();
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException)
         {
@@ -254,7 +275,13 @@ public sealed partial class MainWindow : Window
             ArchiveStatus.Text = "Creating ZIP…";
             await Task.Run(() =>
             {
-                if (bundle) ConfigArchive.Export(root, destination, selected);
+                if (bundle)
+                {
+                    var current = ExportRules.Load(RulePath);
+                    if (!current.Keys.SequenceEqual(appliedRules.Keys) || !current.Values.SequenceEqual(appliedRules.Values))
+                        throw new InvalidOperationException("Export rules changed.");
+                    ConfigArchive.Export(root, destination, selected);
+                }
                 else ConfigArchive.Backup(root, destination, scan);
             });
             ArchiveStatus.Text = $"Saved {count} configs to {destination}";
@@ -270,12 +297,36 @@ public sealed partial class MainWindow : Window
         finally { Workspace.IsEnabled = true; }
     }
 
-    private async void ChooseFile(object sender, RoutedEventArgs args)
+    private string RulePath => Path.Combine(Path.GetDirectoryName(appearanceFile)!, "export-exclusions.json");
+    private ExportRules appliedRules = new([], []);
+
+    private void LoadRules()
     {
-        var picker = new FileOpenPicker();
-        WinRT.Interop.InitializeWithWindow.Initialize(picker, WinRT.Interop.WindowNative.GetWindowHandle(this));
-        picker.FileTypeFilter.Add("*");
-        var file = await picker.PickSingleFileAsync();
-        if (file is not null) ViewModel.SelectFile(file.Path);
+        try
+        {
+            var rules = ExportRules.Load(RulePath);
+            PrivateKeys.Text = string.Join(Environment.NewLine, rules.Keys);
+            PrivateValues.Text = string.Join(Environment.NewLine, rules.Values);
+        }
+        catch (Exception ex) when (ArchiveError(ex))
+        {
+            RuleStatus.Text = "Could not load saved exclusions. Check export-exclusions.json before replacing it.";
+        }
+    }
+
+    private async void SaveRules(object sender, RoutedEventArgs args)
+    {
+        static string[] Lines(string text) => text.Split(['\r', '\n'], StringSplitOptions.TrimEntries |
+            StringSplitOptions.RemoveEmptyEntries).Distinct().ToArray();
+        try
+        {
+            new ExportRules(Lines(PrivateKeys.Text), Lines(PrivateValues.Text)).Save(RulePath);
+            RuleStatus.Text = "Export exclusions saved.";
+            await ScanAsync();
+        }
+        catch (Exception ex) when (ArchiveError(ex))
+        {
+            RuleStatus.Text = "Could not save rules. Check folder access and use up to 500 entries of 512 characters each.";
+        }
     }
 }

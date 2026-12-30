@@ -1,4 +1,4 @@
-using Evermore.ConfigManager.Core;
+﻿using Evermore.ConfigManager.Core;
 using Evermore.ConfigManager.Infrastructure;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
@@ -23,6 +23,81 @@ public sealed partial class MainWindow
     private static bool ArchiveError(Exception ex) => ex is IOException or InvalidDataException
         or UnauthorizedAccessException or InvalidOperationException or ArgumentException or NotSupportedException;
 
+    private void ToggleBundleRow(object sender, RoutedEventArgs args)
+    {
+        if (Configs.SelectedItem is not BundleRow row) return;
+        if (row.Config.Eligible) row.Selected = !row.Selected;
+        else Nav.SelectedItem = ConfigLink;
+    }
+
+    private void UpdateBundlePreview()
+    {
+        if (ExportDetails.Visibility != Visibility.Visible) return;
+        var selected = selection.Selected.ToArray();
+        int exclusions = selected.Sum(m => m.ExcludedPaths.Count + m.Findings.Count(f => f.Decision == Decision.Exclude));
+        BundleSummary.Text = $"{selected.Length} configs selected · {exclusions} excluded keys";
+        var row = Configs.SelectedItem as BundleRow;
+        var mod = row?.Config;
+        ExportMod.Text = mod?.Name ?? "Select a mod";
+        ExportPath.Text = mod?.Path ?? "";
+        ExportRowAction.Visibility = mod == null ? Visibility.Collapsed : Visibility.Visible;
+        if (mod == null)
+        {
+            ExportState.Text = "Check mods to include them in the ZIP. Select a row to inspect its export rules.";
+            ExportPrivacy.Text = "Only checked configs are exported. Review the ZIP before sharing.";
+            return;
+        }
+
+        bool included = row!.Selected;
+        ExportRowAction.Content = !mod.Eligible ? "Open in Configs" : included ? "Remove from bundle" : "Add to bundle";
+        ExportState.Text = mod.Status switch
+        {
+            ConfigStatus.Invalid => "Blocked · Invalid config or manifest.",
+            ConfigStatus.Duplicate => "Blocked · Duplicate mod ID.",
+            ConfigStatus.Sensitive or ConfigStatus.Review => "Blocked · Review pending keys in Configs.",
+            _ => included ? "Included in this bundle" : "Eligible · Not selected"
+        };
+        var paths = mod.ExcludedPaths.Select(p => $"Excluded by rule · {p}")
+            .Concat(mod.Findings.Select(f => $"{f.Decision switch
+            {
+                Decision.Include => "Allowed by review",
+                Decision.Exclude => "Excluded by review",
+                _ => "Pending review"
+            }} · {f.Path}"));
+        ExportPrivacy.Text = string.Join("\n", paths.DefaultIfEmpty("No privacy findings. Check the file before sharing."));
+    }
+
+    private void UpdateDiff()
+    {
+        if (ComparisonDetails.Visibility != Visibility.Visible) return;
+        var mod = CurrentConfig;
+        var change = comparison.FirstOrDefault(c => c.Path == mod?.Path);
+        DiffTitle.Text = mod?.Name ?? "Setting changes";
+        ToolTipService.SetToolTip(DiffTitle, mod?.Path);
+        DiffSummary.Text = baseline == null ? "Previous ZIP → Current settings"
+            : $"{Path.GetFileName(baseline)} → Active mods";
+        DiffHint.Text = (mod, change) switch
+        {
+            ({ Eligible: false }, _) => "This config is unavailable for comparison. Check its status in Configs.",
+            _ when baseline == null => "Choose Compare ZIP to see what changed for each mod.",
+            (null, _) when Configs.Items.Count == 0 => "No matching mods. Try another filter or search.",
+            (null, _) => "Select a mod to view its changes.",
+            (_, { IsNew: true }) => "New config. The ZIP has no matching file at this path.",
+            (_, { Settings.Count: 0 }) => "No visible differences. Private values may be masked.",
+            (_, null) => "No comparison available for this mod.",
+            _ => ""
+        };
+        bool hasChanges = change is { Settings.Count: > 0 };
+        DiffEmpty.Visibility = hasChanges ? Visibility.Collapsed : Visibility.Visible;
+        Diff.Visibility = hasChanges ? Visibility.Visible : Visibility.Collapsed;
+        Diff.ItemsSource = change?.Settings;
+        if (hasChanges)
+        {
+            DiffSummary.Text += $" · {change!.Settings.Count} changed";
+            Diff.ScrollIntoView(change.Settings[0], ScrollIntoViewAlignment.Leading);
+        }
+    }
+
     private async void CompareZip(object sender, RoutedEventArgs args)
     {
         try
@@ -33,18 +108,25 @@ public sealed partial class MainWindow
             Workspace.IsEnabled = false;
             comparison = await Task.Run(() => Changelog.Compare(items, new ZipSnapshotSource().Read(path)));
             baseline = path;
+            StatusFilter.IsEnabled = true;
             var lookup = comparison.ToDictionary(c => c.Path);
             foreach (var row in selection.Rows)
                 if (lookup.TryGetValue(row.Config.Path, out var change))
                     row.Comparison = change.Status;
             RefreshList();
-            OperationStatus.Text = $"{Path.GetFileName(path)} · " +
+            var visible = Configs.Items.Cast<BundleRow>().ToArray();
+            Configs.SelectedItem = visible.FirstOrDefault(row => row.Comparison == "Changed")
+                ?? visible.FirstOrDefault(row => row.Comparison == "New")
+                ?? visible.FirstOrDefault(row => row.Comparison != null);
+            if (Configs.SelectedItem != null) Configs.ScrollIntoView(Configs.SelectedItem);
+            UpdateDiff();
+            CompareStatus.Text = $"{Path.GetFileName(path)} · " +
                 string.Join(" · ", comparison.GroupBy(r => r.Status).Select(g => $"{g.Key} {g.Count()}")) +
                 "\nCheck rows to save a changelog. Masked values can hide changes.";
         }
         catch (Exception ex) when (ArchiveError(ex))
         {
-            OperationStatus.Text = "Comparison failed. Check the ZIP and matching JSON files.";
+            CompareStatus.Text = "Comparison failed. Check the ZIP and matching JSON files.";
         }
         finally { Workspace.IsEnabled = true; }
     }
@@ -68,9 +150,9 @@ public sealed partial class MainWindow
                 using var writer = new StreamWriter(new FileStream(file, FileMode.CreateNew, FileAccess.Write));
                 writer.Write(text);
             });
-            OperationStatus.Text = $"Saved {file}. Inspect unmasked values before sharing.";
+            CompareStatus.Text = $"Saved {file}. Inspect unmasked values before sharing.";
         }
-        catch (Exception ex) when (ArchiveError(ex)) { OperationStatus.Text = "Could not save the changelog."; }
+        catch (Exception ex) when (ArchiveError(ex)) { CompareStatus.Text = "Could not save the changelog."; }
         finally { Workspace.IsEnabled = true; }
     }
 

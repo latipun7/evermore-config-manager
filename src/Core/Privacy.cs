@@ -1,4 +1,4 @@
-using System.Collections.Immutable;
+﻿using System.Collections.Immutable;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.RegularExpressions;
@@ -23,10 +23,13 @@ public sealed class ModConfig
     private readonly byte[]? original;
     private readonly byte[] manifestHash;
     private readonly JObject? sanitized;
+    internal ExportExclusions Exclusions { get; }
+    public IReadOnlyList<string> ExcludedPaths { get; } = [];
 
     public ModConfig(string root, string path, byte[] manifest, byte[] bytes,
-        IReadOnlyDictionary<string, Decision> rules)
+        IReadOnlyDictionary<string, Decision> rules, ExportExclusions? exclusions = null)
     {
+        Exclusions = exclusions ?? ExportExclusions.Empty;
         Path = path;
         manifestHash = SHA256.HashData(manifest);
         var metadata = Snapshot.Parse(manifest);
@@ -39,6 +42,7 @@ public sealed class ModConfig
         sanitized = Snapshot.Parse(bytes);
         if (sanitized is null) return;
         original = bytes.ToArray();
+        ExcludedPaths = Exclusions.Remove(sanitized);
         Findings = Privacy.Review(sanitized, $"{root}|{Id}|{path}", rules);
         Status = Findings.Any(f => f.Sensitive && f.Decision == Decision.Pending) ? ConfigStatus.Sensitive :
             Findings.Any(f => f.Decision == Decision.Pending) ? ConfigStatus.Review :
