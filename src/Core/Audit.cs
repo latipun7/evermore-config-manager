@@ -20,6 +20,11 @@ public sealed class Snapshot
         if (!documents.TryAdd(path, null))
             throw new InvalidDataException("Duplicate configuration path.");
 
+        documents[path] = Parse(bytes);
+    }
+
+    internal static JObject? Parse(byte[] bytes)
+    {
         using var stream = new StreamReader(new MemoryStream(bytes), detectEncodingFromByteOrderMarks: true);
         using var reader = new JsonTextReader(stream) { DateParseHandling = DateParseHandling.None };
         try
@@ -29,12 +34,13 @@ public sealed class Snapshot
                 DuplicatePropertyNameHandling = DuplicatePropertyNameHandling.Error
             });
             while (reader.Read())
-                if (reader.TokenType != JsonToken.Comment) return;
-            documents[path] = document;
+                if (reader.TokenType != JsonToken.Comment) return null;
+            return document;
         }
         catch (JsonException)
         {
             // Keep the invalid path without exposing parser messages or values.
+            return null;
         }
     }
 }

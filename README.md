@@ -2,8 +2,9 @@
 
 This early WinUI 3 rewrite targets Windows x64 and .NET 10. The desktop
 shell selects a file and displays its name and path. The command line
-supports read-only ZIP comparison and live Mods verification. Restore
-and privacy decision migration are still pending.
+supports read-only ZIP comparison and live Mods verification. The desktop
+app scans configs and reviews privacy findings. Backup, bundle export and
+restore are still pending.
 
 See the [2.0 architecture and implementation plan](docs/architecture.md)
 and the [1.5.1 compatibility baseline](docs/legacy-1.5.1.md).
@@ -49,6 +50,34 @@ directories, and reads linked config files. No game files are changed.
 Missing paths may belong to optional mods. Unmanaged means absent from the
 current ZIP. A legacy candidate also appeared in the previous ZIP and
 may have been regenerated. Never delete a file based on that label alone.
+
+## Review configurations
+
+Choose **Scan configs** to read manifests and configuration files from the
+active folder. Search by name, relative path or UniqueID. **Preview original
+JSON** shows unfiltered local data, including excluded values. Avoid screen
+sharing while previewing. Review never edits deployed files.
+
+| Status | Meaning |
+| --- | --- |
+| Invalid | Unreadable or invalid document, missing ID or internal SMAPI ID |
+| Duplicate | Multiple entries share the same case-sensitive ID |
+| Sensitive | A potential credential or webhook requires a decision |
+| Review | Other findings include identifiers, paths and unfamiliar URLs |
+| Reviewed | Every finding has a decision for the current value |
+| Ready | No rule matched. Inspect the original before sharing. |
+
+Use **Review keys** to include or exclude each flagged property from future
+public bundles. Sensitive inclusion requires a second confirmation. Cancel
+discards all proposed decisions for the current config. Remember saves
+fingerprints and actions to `%LOCALAPPDATA%\Evermore\v2\rules.json`.
+Session only clears saved decisions for those keys and keeps the new choices
+until exit. The app reads legacy rules until the first v2 rules file exists.
+A changed value requires another decision if still flagged.
+
+The scan permits up to 10,000 configs, 16,000,000 bytes per file and
+128,000,000 bytes across manifests and configs combined. These limits apply
+to the desktop scanner independently of the ZIP verification limits.
 
 ## Compare configuration ZIPs
 
