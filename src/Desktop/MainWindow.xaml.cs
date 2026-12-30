@@ -40,6 +40,7 @@ public sealed partial class MainWindow : Window
     {
         active = saved ?? detected;
         ScanButton.IsEnabled = active != null;
+        RestoreButton.IsEnabled = active != null;
         items = [];
         BindScan();
         ScanStatus.Text = "Scan to check privacy flags. Ready does not guarantee privacy.";
@@ -58,6 +59,10 @@ public sealed partial class MainWindow : Window
 
     private void BindScan()
     {
+        if (baseline != null) OperationStatus.Text = "Scan updated. Compare again to refresh the changelog.";
+        baseline = null;
+        comparison = [];
+        CompareButton.IsEnabled = items.Any(i => i.Eligible);
         selection.Update(active, items);
         foreach (var row in selection.Rows)
             row.PropertyChanged += (_, _) => { if (!bulkChange) UpdateCount(); };
@@ -71,6 +76,7 @@ public sealed partial class MainWindow : Window
         var hidden = count - selection.Filter(Search.Text.Trim()).Count(row => row.Selected);
         SelectionCount.Text = $"{count} selected · {hidden} hidden";
         ExportButton.IsEnabled = count > 0;
+        ChangelogButton.IsEnabled = count > 0 && baseline != null;
     }
 
     private void SelectVisible(object sender, RoutedEventArgs args) => SetVisible(true);

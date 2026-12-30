@@ -17,3 +17,4 @@ Console.WriteLine("File selection smoke test passed.");
 AuditTests.Run(args);
 PrivacyTests.Run();
 ArchiveTests.Run();
+RestoreTests.Run();

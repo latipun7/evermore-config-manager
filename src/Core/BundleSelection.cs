@@ -5,6 +5,7 @@ namespace Evermore.ConfigManager.Core;
 public sealed class BundleRow(ModConfig config) : INotifyPropertyChanged
 {
     public ModConfig Config { get; } = config;
+    public string? Comparison { get; set; }
     public event PropertyChangedEventHandler? PropertyChanged;
 
     private bool selected;

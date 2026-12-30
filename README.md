@@ -4,7 +4,7 @@ This early WinUI 3 rewrite targets Windows x64 and .NET 10. The desktop
 shell selects a file and displays its name and path. The command line
 supports read-only ZIP comparison and live Mods verification. The desktop
 app scans configs, reviews privacy findings and creates private backups
-and public bundles. Restore is still pending.
+and public bundles, compares settings and restores trusted ZIPs.
 
 See the [2.0 architecture and implementation plan](docs/architecture.md)
 and the [1.5.1 compatibility baseline](docs/legacy-1.5.1.md).
@@ -98,6 +98,43 @@ It keeps the original relative paths, checks the source configs and manifests
 against the scan before publishing the ZIP, and refuses to overwrite an
 existing file. If inputs change, rescan and review the selection again.
 Test bundles in a separate profile because missing keys may revert to defaults.
+
+## Compare a baseline and save a changelog
+
+After scanning, choose **Compare ZIP** and select a previous bundle. This
+rescans the active folder and compares eligible export data with the ZIP.
+Review New, Changed and Unchanged labels. Check the desired rows and choose
+**Save changelog** to create a timestamped Markdown file in a chosen folder.
+The report omits unchanged and removed mods. Both sides mask flagged
+properties, including values approved for export. Changes between masked
+values can disappear. Other values are visible, so inspect before sharing.
+Recompare after rescanning, changing folders or reviewing keys.
+
+## Restore or recover a deployment
+
+1. Close the game and pause deployment. Select the correct Mods folder.
+   Choose **Restore ZIP** and open only a trusted configuration archive.
+2. Review the target count, sample paths and backup location. Restore ignores
+   checkboxes and privacy decisions. It replaces only existing valid matching
+   configs with different bytes. It never creates missing mods. A malformed
+   matching ZIP config aborts preparation.
+3. On confirmation, Evermore writes a private `Evermore-before-*.zip` beside
+   the input ZIP and verifies its contents against the scan before writing.
+   Keep the backup and its `.progress.txt` journal private. Linked config
+   files can change Vortex staging data. File symlinks require the detected
+   Steam Mods folder and a final target named `config.json`. Linked mod
+   directories are skipped.
+4. **Stop after current file** stops between files. Completed changes remain
+   in place. Check the journal's ordered plan and DONE lines. To undo the
+   changes, select the verified backup in **Restore ZIP** after checking
+   that no other edits have been made to the affected files.
+
+Restore writes in place to preserve hard links. A crash or power loss during
+a write can leave the current file incomplete. For a START without DONE,
+inspect that path first. If the current JSON is unreadable, normal restore
+skips it. Recover that specific file manually from the corresponding entry
+in the verified backup, preserving any Vortex links. There is no automatic
+rollback of the whole deployment.
 
 ## Compare configuration ZIPs
 

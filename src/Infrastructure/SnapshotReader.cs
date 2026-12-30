@@ -8,7 +8,9 @@ internal sealed class SnapshotReader(CancellationToken token)
     public int Count { get; private set; }
     public Snapshot Result { get; } = new();
 
-    public void Add(string name, Stream input, long length)
+    public void Add(string name, Stream input, long length) => Result.Add(name, ReadBytes(input, length));
+
+    public byte[] ReadBytes(Stream input, long length)
     {
         if (++Count > 10_000 || length is < 0 or > 16_000_000 || (total += length) > 128_000_000)
             throw new InvalidDataException("Configuration input limit exceeded.");
@@ -21,6 +23,6 @@ internal sealed class SnapshotReader(CancellationToken token)
             offset += read;
         }
         if (input.ReadByte() != -1) throw new InvalidDataException("Unexpected configuration length.");
-        Result.Add(name, bytes);
+        return bytes;
     }
 }

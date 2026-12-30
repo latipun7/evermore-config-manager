@@ -56,7 +56,7 @@ public static class ConfigArchive
         finally { File.Delete(temp); }
     }
 
-    private static bool Matches(Stream input, ReadOnlySpan<byte> original)
+    internal static bool Matches(Stream input, ReadOnlySpan<byte> original)
     {
         Span<byte> buffer = stackalloc byte[8192];
         while (!original.IsEmpty)

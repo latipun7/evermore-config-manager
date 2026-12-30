@@ -23,6 +23,8 @@ public sealed class Snapshot
         documents[path] = Parse(bytes);
     }
 
+    public static bool IsValid(byte[] bytes) => Parse(bytes) != null;
+
     internal static JObject? Parse(byte[] bytes)
     {
         using var stream = new StreamReader(new MemoryStream(bytes), detectEncodingFromByteOrderMarks: true);
@@ -123,7 +125,7 @@ public static class Audit
         return text.ToString();
     }
 
-    private static string Cell(string value)
+    internal static string Cell(string value)
     {
         var escaped = JsonConvert.ToString(value, '"', StringEscapeHandling.EscapeHtml);
         return "`" + escaped[1..^1].Replace("`", "\\u0060").Replace("|", "\\u007c") + "`";

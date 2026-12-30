@@ -84,7 +84,7 @@ internal static class Privacy
     }
 
     public static ImmutableArray<Finding> Review(JObject document, string context,
-        IReadOnlyDictionary<string, Decision> rules)
+        IReadOnlyDictionary<string, Decision> rules, bool mask = false)
     {
         var findings = ImmutableArray.CreateBuilder<Finding>();
         var excluded = new List<JProperty>();
@@ -109,9 +109,11 @@ internal static class Privacy
             var decision = rules.GetValueOrDefault(key);
             if (decision is not (Decision.Include or Decision.Exclude)) decision = Decision.Pending;
             findings.Add(new(property.Path, reason, reason == Sensitive, key, decision));
-            if (decision == Decision.Exclude) excluded.Add(property);
+            if (mask || decision == Decision.Exclude) excluded.Add(property);
         }
-        foreach (var property in excluded) property.Remove();
+        foreach (var property in excluded)
+            if (mask) property.Value = "[private]";
+            else property.Remove();
         return findings.ToImmutable();
     }
 }
