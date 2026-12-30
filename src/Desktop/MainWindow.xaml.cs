@@ -15,6 +15,9 @@ public sealed partial class MainWindow : Window
     private string? detected;
     private string? active;
     private IReadOnlyList<ModConfig> items = [];
+    private readonly BundleSelection selection = new();
+    private ModConfig? CurrentConfig => (Configs.SelectedItem as BundleRow)?.Config;
+    private bool bulkChange;
     private readonly ReviewStore reviews = new(Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Evermore"));
 
@@ -38,7 +41,7 @@ public sealed partial class MainWindow : Window
         active = saved ?? detected;
         ScanButton.IsEnabled = active != null;
         items = [];
-        Configs.ItemsSource = items;
+        BindScan();
         ScanStatus.Text = "Scan to check privacy flags. Ready does not guarantee privacy.";
         FolderStatus.Text = saved != null ? $"Manual selection · {saved}" :
             detected != null ? $"Steam · {detected}" : "No installation detected. Choose a Mods folder.";
@@ -49,23 +52,48 @@ public sealed partial class MainWindow : Window
     private void RefreshList()
     {
         if (Configs == null) return;
-        var query = Search.Text.Trim();
-        Configs.ItemsSource = items.Where(item =>
-            item.Name.Contains(query, StringComparison.OrdinalIgnoreCase) ||
-            item.Path.Contains(query, StringComparison.OrdinalIgnoreCase) ||
-            item.Id?.Contains(query, StringComparison.OrdinalIgnoreCase) == true).ToArray();
+        Configs.ItemsSource = selection.Filter(Search.Text.Trim());
+        UpdateCount();
+    }
+
+    private void BindScan()
+    {
+        selection.Update(active, items);
+        foreach (var row in selection.Rows)
+            row.PropertyChanged += (_, _) => { if (!bulkChange) UpdateCount(); };
+        BackupButton.IsEnabled = items.Any(item => item.Status != ConfigStatus.Invalid);
+        RefreshList();
+    }
+
+    private void UpdateCount()
+    {
+        var count = selection.Selected.Count();
+        var hidden = count - selection.Filter(Search.Text.Trim()).Count(row => row.Selected);
+        SelectionCount.Text = $"{count} selected · {hidden} hidden";
+        ExportButton.IsEnabled = count > 0;
+    }
+
+    private void SelectVisible(object sender, RoutedEventArgs args) => SetVisible(true);
+    private void ClearVisible(object sender, RoutedEventArgs args) => SetVisible(false);
+
+    private void SetVisible(bool value)
+    {
+        bulkChange = true;
+        try { selection.SelectVisible(Search.Text.Trim(), value); }
+        finally { bulkChange = false; }
+        UpdateCount();
     }
 
     private void SelectionChanged(object sender, SelectionChangedEventArgs args)
     {
-        PreviewButton.IsEnabled = Configs.SelectedItem is ModConfig { Status: not ConfigStatus.Invalid };
-        ReviewButton.IsEnabled = Configs.SelectedItem is ModConfig
+        PreviewButton.IsEnabled = CurrentConfig is ModConfig { Status: not ConfigStatus.Invalid };
+        ReviewButton.IsEnabled = CurrentConfig is ModConfig
             { Status: ConfigStatus.Review or ConfigStatus.Sensitive or ConfigStatus.Reviewed };
     }
 
     private async void Preview(object sender, RoutedEventArgs args)
     {
-        if (Configs.SelectedItem is not ModConfig item) return;
+        if (CurrentConfig is not ModConfig item) return;
         using var reader = new StreamReader(new MemoryStream(item.OriginalBytes()));
         var preview = new TextBox
         {
@@ -85,15 +113,14 @@ public sealed partial class MainWindow : Window
     private async Task ScanAsync()
     {
         if (active is not { } root) return;
-        FolderActions.Visibility = Visibility.Collapsed;
+        Workspace.IsEnabled = false;
         ScanButton.IsEnabled = ReviewButton.IsEnabled = false;
         items = [];
-        Configs.ItemsSource = items;
+        Configs.ItemsSource = null;
         ScanStatus.Text = "Scanning configurations…";
         try
         {
             items = await Task.Run(() => ModScanner.Scan(root, reviews.Current()));
-            RefreshList();
             ScanStatus.Text = $"{items.Count} configs · {items.Count(i => !i.Eligible)} blocked. Ready does not guarantee privacy.";
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException)
@@ -102,8 +129,8 @@ public sealed partial class MainWindow : Window
         }
         finally
         {
-            ScanButton.IsEnabled = true;
-            FolderActions.Visibility = Visibility.Visible;
+            BindScan();
+            ScanButton.IsEnabled = Workspace.IsEnabled = true;
         }
     }
 
@@ -120,7 +147,7 @@ public sealed partial class MainWindow : Window
 
     private async void Review(object sender, RoutedEventArgs args)
     {
-        if (Configs.SelectedItem is not ModConfig item) return;
+        if (CurrentConfig is not ModConfig item) return;
         var edits = new Dictionary<string, Decision>();
         var confirmed = false;
         foreach (var finding in item.Findings)
@@ -176,6 +203,49 @@ public sealed partial class MainWindow : Window
     }
 
     private void UseSteam(object sender, RoutedEventArgs args) => SaveFolder(null);
+
+    private async void Backup(object sender, RoutedEventArgs args) => await SaveArchive(false);
+    private async void Export(object sender, RoutedEventArgs args) => await SaveArchive(true);
+
+    private async Task SaveArchive(bool bundle)
+    {
+        if (active is not { } root) return;
+        var scan = items;
+        var selected = selection.Selected.ToArray();
+        var count = bundle ? selected.Length : scan.Count(item => item.Status != ConfigStatus.Invalid);
+        var warning = bundle
+            ? $"{SelectionCount.Text}. Excluded keys will be removed. Included values may still be private. Check the ZIP before sharing."
+            : $"Back up all {count} readable valid configs, including unchecked and sensitive values. Keep this ZIP private.";
+        if (await Ask(bundle ? "Export bundle ZIP" : "Private backup", warning, "Choose destination", "")
+            != ContentDialogResult.Primary) return;
+        Workspace.IsEnabled = false;
+        try
+        {
+            var picker = new FolderPicker();
+            WinRT.Interop.InitializeWithWindow.Initialize(picker, WinRT.Interop.WindowNative.GetWindowHandle(this));
+            picker.FileTypeFilter.Add("*");
+            var folder = await picker.PickSingleFolderAsync();
+            if (folder == null) return;
+            var prefix = bundle ? "Evermore-Configs" : "Evermore-Private";
+            var destination = Path.Combine(folder.Path, $"{prefix}-{DateTime.Now:yyyyMMdd-HHmmssfff}.zip");
+            ArchiveStatus.Text = "Creating ZIP…";
+            await Task.Run(() =>
+            {
+                if (bundle) ConfigArchive.Export(root, destination, selected);
+                else ConfigArchive.Backup(root, destination, scan);
+            });
+            ArchiveStatus.Text = $"Saved {count} configs to {destination}";
+        }
+        catch (InvalidOperationException)
+        {
+            ArchiveStatus.Text = "The selection or files changed. Scan again before saving.";
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException or ArgumentException)
+        {
+            ArchiveStatus.Text = "Could not save the ZIP. Rescan and check file sizes and destination access.";
+        }
+        finally { Workspace.IsEnabled = true; }
+    }
 
     private async void ChooseFile(object sender, RoutedEventArgs args)
     {

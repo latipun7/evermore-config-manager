@@ -21,12 +21,14 @@ public sealed class ModConfig
     public bool Eligible => Status is ConfigStatus.Ready or ConfigStatus.Reviewed;
     public string Display => $"{Status} · {Name} · {Path}";
     private readonly byte[]? original;
+    private readonly byte[] manifestHash;
     private readonly JObject? sanitized;
 
     public ModConfig(string root, string path, byte[] manifest, byte[] bytes,
         IReadOnlyDictionary<string, Decision> rules)
     {
         Path = path;
+        manifestHash = SHA256.HashData(manifest);
         var metadata = Snapshot.Parse(manifest);
         var id = metadata?.GetValue("UniqueID", StringComparison.OrdinalIgnoreCase);
         var name = metadata?.GetValue("Name", StringComparison.OrdinalIgnoreCase);
@@ -44,6 +46,8 @@ public sealed class ModConfig
     }
 
     public byte[] OriginalBytes() => original?.ToArray() ?? throw new InvalidOperationException("Invalid config.");
+
+    public bool MatchesManifest(Stream stream) => SHA256.HashData(stream).AsSpan().SequenceEqual(manifestHash);
 
     public byte[] BundleBytes() => Eligible && sanitized != null
         ? Encoding.UTF8.GetBytes(sanitized.ToString(Formatting.Indented))

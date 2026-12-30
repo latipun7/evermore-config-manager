@@ -3,8 +3,8 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     Title="Evermore Config Manager">
   <Grid Background="{ThemeResource ApplicationPageBackgroundThemeBrush}">
-    <ScrollViewer>
-    <StackPanel MaxWidth="520" Margin="32" VerticalAlignment="Center" Spacing="16" Loaded="LoadLocation">
+    <ScrollViewer x:Name="Workspace">
+    <StackPanel MaxWidth="720" Margin="32" VerticalAlignment="Center" Spacing="16" Loaded="LoadLocation">
       <TextBlock Text="Evermore Config Manager" Style="{ThemeResource TitleTextBlockStyle}" TextWrapping="Wrap"/>
       <TextBlock Text="Stardew Valley Mods" Style="{ThemeResource SubtitleTextBlockStyle}"/>
       <TextBlock x:Name="FolderStatus" Text="Looking for Steam libraries…" TextWrapping="Wrap" IsTextSelectionEnabled="True"/>
@@ -15,11 +15,37 @@
       <Button x:Name="ScanButton" Content="Scan configs" Click="Scan" IsEnabled="False" Style="{ThemeResource AccentButtonStyle}"/>
       <TextBlock x:Name="ScanStatus" TextWrapping="Wrap" Text="Scan to check privacy flags. Ready does not guarantee privacy."/>
       <TextBox x:Name="Search" PlaceholderText="Search name, folder or UniqueID" TextChanged="Filter"/>
-      <ListView x:Name="Configs" MaxHeight="240" DisplayMemberPath="Display" SelectionChanged="SelectionChanged"/>
+      <StackPanel Orientation="Horizontal" Spacing="8">
+        <Button Content="Select visible" Click="SelectVisible"/>
+        <Button Content="Clear visible" Click="ClearVisible"/>
+        <TextBlock x:Name="SelectionCount" VerticalAlignment="Center" Text="0 selected"/>
+      </StackPanel>
+      <ListView x:Name="Configs" MaxHeight="240" SelectionChanged="SelectionChanged">
+        <ListView.ItemTemplate>
+          <DataTemplate>
+            <Grid ColumnSpacing="8">
+              <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto"/>
+                <ColumnDefinition Width="*"/>
+              </Grid.ColumnDefinitions>
+              <CheckBox IsChecked="{Binding Selected, Mode=TwoWay}" IsEnabled="{Binding Config.Eligible}"
+                        AutomationProperties.Name="{Binding Config.Name}" MinWidth="32"/>
+              <TextBlock Grid.Column="1" Text="{Binding Config.Display}" TextWrapping="Wrap" VerticalAlignment="Center"/>
+            </Grid>
+          </DataTemplate>
+        </ListView.ItemTemplate>
+      </ListView>
       <StackPanel Orientation="Horizontal" Spacing="8">
         <Button x:Name="ReviewButton" Content="Review keys" IsEnabled="False" Click="Review"/>
         <Button x:Name="PreviewButton" Content="Preview original JSON" IsEnabled="False" Click="Preview"/>
       </StackPanel>
+      <StackPanel Orientation="Horizontal" Spacing="8">
+        <Button x:Name="BackupButton" Content="Private backup" Click="Backup" IsEnabled="False"/>
+        <Button x:Name="ExportButton" Content="Export bundle ZIP" Click="Export" IsEnabled="False"
+                Style="{ThemeResource AccentButtonStyle}"/>
+      </StackPanel>
+      <TextBlock x:Name="ArchiveStatus" TextWrapping="Wrap" IsTextSelectionEnabled="True"
+                 Text="Private backups include original values. Bundles use checked rows and apply exclusions."/>
       <TextBlock Text="Choose a configuration file. Its contents will remain unchanged." TextWrapping="Wrap"/>
       <Border Background="{ThemeResource CardBackgroundFillColorDefaultBrush}" CornerRadius="8" Padding="16">
         <StackPanel Spacing="6">

@@ -3,8 +3,8 @@
 This early WinUI 3 rewrite targets Windows x64 and .NET 10. The desktop
 shell selects a file and displays its name and path. The command line
 supports read-only ZIP comparison and live Mods verification. The desktop
-app scans configs and reviews privacy findings. Backup, bundle export and
-restore are still pending.
+app scans configs, reviews privacy findings and creates private backups
+and public bundles. Restore is still pending.
 
 See the [2.0 architecture and implementation plan](docs/architecture.md)
 and the [1.5.1 compatibility baseline](docs/legacy-1.5.1.md).
@@ -78,6 +78,26 @@ A changed value requires another decision if still flagged.
 The scan permits up to 10,000 configs, 16,000,000 bytes per file and
 128,000,000 bytes across manifests and configs combined. These limits apply
 to the desktop scanner independently of the ZIP verification limits.
+
+## Save a private backup or export a bundle
+
+Scan first. Select a row to inspect it and use its checkbox to include it
+in a bundle. **Select visible** and **Clear visible** affect only eligible
+rows matching the current search. Check the hidden selection count before
+exporting. Rescanning keeps eligible selections by relative path within
+the same Mods folder.
+
+| Action | Contents |
+| --- | --- |
+| Private backup | Every valid scanned config in its original bytes, including duplicates, pending findings and excluded values. Checkboxes and filters have no effect. Keep the ZIP private. |
+| Export bundle ZIP | Checked Ready and Reviewed configs only, formatted as UTF-8 JSON without comments or excluded properties. Explicitly included values remain visible. Inspect before sharing. |
+
+Confirm the action and choose a destination folder. Evermore uses a
+timestamped filename starting with `Evermore-Private` or `Evermore-Configs`.
+It keeps the original relative paths, checks the source configs and manifests
+against the scan before publishing the ZIP, and refuses to overwrite an
+existing file. If inputs change, rescan and review the selection again.
+Test bundles in a separate profile because missing keys may revert to defaults.
 
 ## Compare configuration ZIPs
 
