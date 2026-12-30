@@ -169,3 +169,16 @@ To include the desktop executable after a Debug build, run
 ```powershell
 dotnet run --project tests/Smoke -- --desktop src/Desktop/bin/Debug/net10.0-windows10.0.22621.0/win-x64/Evermore.ConfigManager.exe
 ```
+
+## Edit a single configuration
+
+In Configs, select a mod row and choose **Edit original JSON**. The editor
+shows original private values, including fields excluded from exports.
+Close Stardew Valley and SMAPI before editing. Save validates a single
+JSON object with unique keys (16 MB maximum) and writes UTF-8. Validation
+does not check mod-specific settings. Discard closes the draft without saving.
+
+Each save verifies a private ZIP in %LOCALAPPDATA%\Evermore\v2\Backups
+before writing, then rescans. Keep backups private. If the file changed
+externally, copy any edits you need to keep before discarding and rescanning.
+Use Backups > Restore ZIP with the corresponding backup to recover the original.

@@ -1,4 +1,4 @@
-using System.IO.Compression;
+﻿using System.IO.Compression;
 using Evermore.ConfigManager.Core;
 using Evermore.ConfigManager.Infrastructure;
 
@@ -97,6 +97,22 @@ internal static class RestoreTests
             Check(full.Completed == 2 && File.ReadAllText(a) == prior && File.ReadAllText(b) == "{x:123}" &&
                 !Directory.Exists(Path.Combine(root, "Gone")) && Prepare().Count == 0, "Full restore");
             Console.WriteLine("Masked changelog, backup failure, interruption and recovery passed.");
+
+            var beta = ModScanner.Scan(root, new Dictionary<string, Decision>()).Single(i => i.Name == "Beta");
+            RestorePlan Edit(string json) => RestorePlan.PrepareEdit(root, beta, json, temp.FullName, () => null);
+            Refuse<InvalidDataException>(() => Edit("{x:1,x:2}"));
+            Refuse<InvalidDataException>(() => Edit("[]"));
+            var staleEdit = Edit("{x:9}");
+            File.WriteAllText(b, "{x:8}");
+            Refuse<InvalidOperationException>(() => staleEdit.Execute());
+            Check(File.ReadAllText(b) == "{x:8}", "Preserve external edits");
+            File.WriteAllText(b, "{x:123}");
+            var edit = Edit("{x:42}");
+            edit.Execute();
+            Check(edit.BackupVerified && File.ReadAllText(b) == "{x:42}", "Save edited config");
+            RestorePlan.Prepare(root, edit.BackupPath, () => null).Execute();
+            Check(File.ReadAllText(b) == "{x:123}", "Recover edited config");
+            Console.WriteLine("JSON edit validation, stale input protection and rollback passed.");
 
             var staging = Directory.CreateDirectory(Path.Combine(temp.FullName, "Staging")).FullName;
             var target = Path.Combine(staging, "config.json");

@@ -38,10 +38,20 @@ public sealed partial class MainWindow
         UpdateGame();
     }
 
+    private ContentDialog? editDialog;
+    private TextBox? editor;
+
     private void UpdateGame()
     {
         var running = RestorePlan.GameRunning();
-        GameState.Text = running ? "Stardew Valley is running. Close the game to restore configs." : "Game closed";
+        EditButton.IsEnabled = !running && PreviewButton.IsEnabled && CurrentConfig?.Status != Core.ConfigStatus.Duplicate;
+        if (editor != null && editDialog != null)
+        {
+            editor.IsReadOnly = running;
+            editDialog.IsPrimaryButtonEnabled = !running;
+            editDialog.Title = running ? "Game running · Editing locked" : "Edit original JSON";
+        }
+        GameState.Text = running ? "Stardew Valley is running. Close the game to edit or restore configs." : "Game closed";
         RestoreButton.IsEnabled = !running && active != null;
     }
 
@@ -128,7 +138,7 @@ public sealed partial class MainWindow
         Dashboard.Visibility = Show(home);
         GameState.Visibility = LocationPanel.Visibility = Show(!settings && !about);
         Preferences.Visibility = Show(settings);
-        Browser.Visibility = Show(compare || export || page == ConfigLink);
+        EditStatus.Visibility = Browser.Visibility = Show(compare || export || page == ConfigLink);
         ArchiveActions.Visibility = ArchiveStatus.Visibility = Show(backup || export);
         ExportButton.Visibility = Show(export);
         BackupButton.Visibility = RestoreButton.Visibility = Show(backup);

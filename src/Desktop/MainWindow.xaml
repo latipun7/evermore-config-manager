@@ -120,12 +120,14 @@
           <TextBlock x:Name="ModTitle" Text="Select a mod" Style="{ThemeResource SubtitleTextBlockStyle}" TextWrapping="Wrap"/>
           <TextBlock x:Name="ModIdentity" TextWrapping="Wrap" IsTextSelectionEnabled="True" FontFamily="Cascadia Mono"/>
           <TextBlock x:Name="ModPrivacy" Text="Select a row for details. Check boxes to include configs in an export." TextWrapping="Wrap"/>
+        <Button x:Name="EditButton" Content="Edit original JSON" Click="EditJson" IsEnabled="False"/>
         <Button x:Name="ReviewButton" Content="Review keys" IsEnabled="False" Click="Review"/>
         <Button x:Name="PreviewButton" Content="Preview original JSON" IsEnabled="False" Click="Preview"/>
         </StackPanel>
       </Border>
       </Grid>
       </StackPanel>
+      <TextBlock x:Name="EditStatus" TextWrapping="Wrap" IsTextSelectionEnabled="True"/>
       <StackPanel x:Name="ArchiveActions" Orientation="Horizontal" Spacing="8">
         <Button x:Name="BackupButton" Content="Private backup" Click="Backup" IsEnabled="False"/>
         <Button x:Name="ExportButton" Content="Export bundle ZIP" Click="Export" IsEnabled="False"

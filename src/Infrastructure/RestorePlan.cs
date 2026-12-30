@@ -1,4 +1,4 @@
-using Evermore.ConfigManager.Core;
+﻿using Evermore.ConfigManager.Core;
 
 namespace Evermore.ConfigManager.Infrastructure;
 
@@ -16,18 +16,18 @@ public sealed class RestorePlan
     public int Completed { get; private set; }
     public bool BackupVerified { get; private set; }
 
-    private RestorePlan(string folder, string archive, Func<string?> detectSteam)
+    private RestorePlan(string folder, string backupDirectory, Func<string?> detectSteam)
     {
         root = Path.TrimEndingDirectorySeparator(Path.GetFullPath(folder));
         detect = detectSteam;
-        BackupPath = Path.Combine(Path.GetDirectoryName(Path.GetFullPath(archive))!,
+        BackupPath = Path.Combine(backupDirectory,
             $"Evermore-before-{DateTime.Now:yyyyMMdd-HHmmssfff}-{Guid.NewGuid():N}.zip");
     }
 
     public static RestorePlan Prepare(string folder, string archive, Func<string?> detectSteam,
         CancellationToken token = default)
     {
-        var plan = new RestorePlan(folder, archive, detectSteam);
+        var plan = new RestorePlan(folder, Path.GetDirectoryName(Path.GetFullPath(archive))!, detectSteam);
         var scan = ModScanner.Scan(plan.root, new Dictionary<string, Decision>(), token)
             .Where(i => i.Status != ConfigStatus.Invalid).ToDictionary(i => i.Path, StringComparer.OrdinalIgnoreCase);
         var destinations = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -41,6 +41,23 @@ public sealed class RestorePlan
             if (!destinations.Add(target)) throw new InvalidDataException("Multiple configs share one target.");
             plan.targets.Add(new(item, bytes, target));
         }
+        return plan;
+    }
+
+    public static RestorePlan PrepareEdit(string folder, ModConfig item, string json,
+        string backupDirectory, Func<string?> detectSteam)
+    {
+        var bytes = System.Text.Encoding.UTF8.GetBytes(json);
+        if (bytes.Length > 16_000_000 || !Snapshot.IsValid(bytes))
+            throw new InvalidDataException("Expected one JSON object with unique keys within 16 MB.");
+        if (item.Status is ConfigStatus.Invalid or ConfigStatus.Duplicate ||
+            !item.Path.EndsWith("/config.json", StringComparison.OrdinalIgnoreCase) ||
+            item.Path.Contains(':') || item.Path.Contains('\\') ||
+            item.Path.Split('/').Any(segment => segment is "" or "." or ".."))
+            throw new InvalidDataException("Invalid edit target.");
+        var plan = new RestorePlan(folder, Path.GetFullPath(backupDirectory), detectSteam);
+        var destination = plan.Resolve(item, new Lazy<string?>(detectSteam));
+        plan.targets.Add(new(item, bytes, destination));
         return plan;
     }
 
@@ -97,6 +114,7 @@ public sealed class RestorePlan
     public void Execute(CancellationToken token = default, Action<int>? progress = null)
     {
         if (started || Count == 0) throw new InvalidOperationException("No pending restore plan.");
+        if (GameRunning()) throw new InvalidOperationException("Close Stardew Valley before writing.");
         started = true;
         token.ThrowIfCancellationRequested();
         var steam = new Lazy<string?>(detect);

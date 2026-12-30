@@ -39,6 +39,7 @@ public sealed partial class MainWindow : Window
 
     private void ShowFolder(string? saved)
     {
+        EditStatus.Text = "";
         active = saved ?? detected;
         ScanButton.IsEnabled = active != null;
         UpdateGame();
@@ -104,6 +105,7 @@ public sealed partial class MainWindow : Window
             : $"{mod.Status} · {mod.Findings.Length} privacy findings";
         Diff.ItemsSource = comparison.FirstOrDefault(c => c.Path == mod?.Path)?.Settings;
         PreviewButton.IsEnabled = CurrentConfig is ModConfig { Status: not ConfigStatus.Invalid };
+        UpdateGame();
         ReviewButton.IsEnabled = CurrentConfig is ModConfig
             { Status: ConfigStatus.Review or ConfigStatus.Sensitive or ConfigStatus.Reviewed };
     }
