@@ -1,8 +1,9 @@
 # Evermore Config Manager 2.0
 
 This early WinUI 3 rewrite targets Windows x64 and .NET 10. The desktop
-shell selects a file and displays its name and path. It does not parse,
-modify, or migrate settings from version 1.5.1.
+shell selects a file and displays its name and path. The command line
+supports read-only comparison of two configuration ZIPs. Live Mods
+verification, restore and settings migration are still pending.
 
 See the [2.0 architecture and implementation plan](docs/architecture.md)
 and the [1.5.1 compatibility baseline](docs/legacy-1.5.1.md).
@@ -22,7 +23,26 @@ The desktop app runs unpackaged and includes the Windows App SDK runtime.
 Choose a local file and verify its name and full path. Open the picker
 again and cancel. The previous selection should remain visible.
 
-## Test the view model
+## Compare configuration ZIPs
+
+From the repository root after a Debug build, run the following in PowerShell.
+
+```powershell
+dotnet run --project src/Desktop --no-build -- --audit before.zip after.zip report.md
+$LASTEXITCODE
+```
+
+Use a fresh report name. Each ZIP should contain paths such as
+`ModFolder/config.json`. Both archives are read in place. Exit code 0
+means the report was created, even when differences exist. Code 1 means
+the audit failed and code 2 indicates incorrect audit arguments.
+The report lists paths, statuses and changed JSON pointers. Inspect
+paths and key names before sharing. Invalid JSON is reported per file.
+Duplicate paths, unsafe config paths and exceeded limits abort the audit.
+Each input allows 10,000 configs, 16,000,000 bytes per config and
+128,000,000 bytes total.
+
+## Run regression tests
 
 Run the following without launching WinUI or restoring desktop dependencies.
 
@@ -30,4 +50,9 @@ Run the following without launching WinUI or restoring desktop dependencies.
 dotnet run --project tests/Smoke -c Release
 ```
 
-This checks the initial state, file selection, and duplicate notifications.
+This checks file selection and ZIP audit behavior using temporary fixtures.
+To include the desktop executable after a Debug build, run
+
+```powershell
+dotnet run --project tests/Smoke -- --desktop src/Desktop/bin/Debug/net10.0-windows10.0.22621.0/win-x64/Evermore.ConfigManager.exe
+```
