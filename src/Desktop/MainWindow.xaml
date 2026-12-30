@@ -1,11 +1,51 @@
-<Window x:Class="Evermore.ConfigManager.MainWindow"
+﻿<Window x:Class="Evermore.ConfigManager.MainWindow"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     Title="Evermore Config Manager">
-  <Grid Background="{ThemeResource ApplicationPageBackgroundThemeBrush}">
+    <Grid x:Name="Root">
+    <Grid.Resources>
+      <Style x:Key="Heading" TargetType="TextBlock" BasedOn="{StaticResource TitleTextBlockStyle}">
+        <Setter Property="FontFamily" Value="ms-appx:///Assets/Manrope.ttf#Manrope"/>
+        <Setter Property="FontWeight" Value="Bold"/>
+      </Style>
+    </Grid.Resources>
+    <NavigationView x:Name="Nav" OpenPaneLength="220" IsBackButtonVisible="Collapsed"
+        IsSettingsVisible="False" SelectionChanged="Navigate" PaneTitle="Evermore">
+      <NavigationView.MenuItems>
+        <NavigationViewItem x:Name="HomeLink" Content="Home" Icon="Home"/>
+        <NavigationViewItem x:Name="ConfigLink" Content="Configs" Icon="List"/>
+        <NavigationViewItem x:Name="CompareLink" Content="Compare" Icon="Find"/>
+        <NavigationViewItem x:Name="ArchiveLink" Content="Backups" Icon="Save"/>
+        <NavigationViewItem Content="Distribution" Icon="Share">
+          <NavigationViewItem.MenuItems>
+            <NavigationViewItem x:Name="ExportLink" Content="Export bundle"/>
+          </NavigationViewItem.MenuItems>
+        </NavigationViewItem>
+      </NavigationView.MenuItems>
+      <NavigationView.FooterMenuItems>
+        <NavigationViewItem x:Name="PreferencesLink" Content="Settings" Icon="Setting"/>
+        <NavigationViewItem x:Name="AboutLink" Content="About" Icon="Help"/>
+      </NavigationView.FooterMenuItems>
     <ScrollViewer x:Name="Workspace">
-    <StackPanel MaxWidth="720" Margin="32" VerticalAlignment="Center" Spacing="16" Loaded="LoadLocation">
-      <TextBlock Text="Evermore Config Manager" Style="{ThemeResource TitleTextBlockStyle}" TextWrapping="Wrap"/>
+    <StackPanel MaxWidth="1080" Margin="28,24" Spacing="16" Loaded="LoadLocation">
+      <StackPanel x:Name="Hero" Spacing="12">
+        <Border CornerRadius="14" Background="{ThemeResource CardBackgroundFillColorDefaultBrush}">
+          <Grid ColumnSpacing="16">
+            <Grid.ColumnDefinitions><ColumnDefinition Width="2*"/><ColumnDefinition Width="3*"/></Grid.ColumnDefinitions>
+            <StackPanel VerticalAlignment="Center" Margin="24,16,0,16" Spacing="6">
+              <TextBlock x:Name="Brand" Text="Evermore" Style="{StaticResource Heading}" TextWrapping="Wrap"/>
+              <TextBlock Text="Config Manager" Style="{ThemeResource SubtitleTextBlockStyle}" TextWrapping="Wrap"/>
+              <TextBlock Text="More to discover. More to love. More to call home." TextWrapping="Wrap" Opacity=".75"/>
+            </StackPanel>
+            <Border Grid.Column="1" CornerRadius="14">
+              <Image Source="ms-appx:///Assets/Valley.png" Stretch="Uniform" AutomationProperties.Name="Sunset over the lavender valley"/>
+            </Border>
+          </Grid>
+        </Border>
+      </StackPanel>
+      <TextBlock x:Name="PageTitle" Style="{StaticResource Heading}"/>
+      <TextBlock x:Name="GameState" TextWrapping="Wrap"/>
+      <StackPanel x:Name="LocationPanel" Spacing="10">
       <TextBlock Text="Stardew Valley Mods" Style="{ThemeResource SubtitleTextBlockStyle}"/>
       <TextBlock x:Name="FolderStatus" Text="Looking for Steam libraries…" TextWrapping="Wrap" IsTextSelectionEnabled="True"/>
       <StackPanel x:Name="FolderActions" Orientation="Horizontal" Spacing="8" Visibility="Collapsed">
@@ -14,13 +54,50 @@
       </StackPanel>
       <Button x:Name="ScanButton" Content="Scan configs" Click="Scan" IsEnabled="False" Style="{ThemeResource AccentButtonStyle}"/>
       <TextBlock x:Name="ScanStatus" TextWrapping="Wrap" Text="Scan to check privacy flags. Ready does not guarantee privacy."/>
+      </StackPanel>
+      <StackPanel x:Name="Dashboard" Spacing="14">
+        <Grid ColumnSpacing="10">
+          <Grid.ColumnDefinitions>
+            <ColumnDefinition/><ColumnDefinition/><ColumnDefinition/>
+          </Grid.ColumnDefinitions>
+          <Border Grid.Column="0" Background="{ThemeResource CardBackgroundFillColorDefaultBrush}" CornerRadius="10" Padding="16">
+            <StackPanel Spacing="4">
+              <TextBlock x:Name="TotalCount" Text="—" Style="{StaticResource Heading}"/>
+              <TextBlock Text="Configs" TextWrapping="Wrap"/>
+            </StackPanel>
+          </Border>
+          <Border Grid.Column="1" Background="{ThemeResource CardBackgroundFillColorDefaultBrush}" CornerRadius="10" Padding="16">
+            <StackPanel Spacing="4">
+              <TextBlock x:Name="EligibleCount" Text="—" Style="{StaticResource Heading}"/>
+              <TextBlock Text="Eligible for export" TextWrapping="Wrap"/>
+            </StackPanel>
+          </Border>
+          <Border Grid.Column="2" Background="{ThemeResource CardBackgroundFillColorDefaultBrush}" CornerRadius="10" Padding="16">
+            <StackPanel Spacing="4">
+              <TextBlock x:Name="BlockedCount" Text="—" Style="{StaticResource Heading}"/>
+              <TextBlock Text="Blocked from export" TextWrapping="Wrap"/>
+            </StackPanel>
+          </Border>
+        </Grid>
+        <TextBlock Text="Quick actions" Style="{ThemeResource SubtitleTextBlockStyle}"/>
+        <StackPanel Orientation="Horizontal" Spacing="8">
+          <Button Content="Browse configs" Tag="Configs" Click="Shortcut"/>
+          <Button Content="Compare" Tag="Compare" Click="Shortcut"/>
+          <Button Content="Backups" Tag="Backups" Click="Shortcut"/>
+        </StackPanel>
+
+      </StackPanel>
+      <StackPanel x:Name="Browser" Spacing="12">
       <TextBox x:Name="Search" PlaceholderText="Search name, folder or UniqueID" TextChanged="Filter"/>
       <StackPanel Orientation="Horizontal" Spacing="8">
         <Button Content="Select visible" Click="SelectVisible"/>
         <Button Content="Clear visible" Click="ClearVisible"/>
         <TextBlock x:Name="SelectionCount" VerticalAlignment="Center" Text="0 selected"/>
       </StackPanel>
-      <ListView x:Name="Configs" MaxHeight="240" SelectionChanged="SelectionChanged">
+      <Grid ColumnSpacing="12" RowSpacing="12">
+        <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition x:Name="DetailsColumn" Width="0"/></Grid.ColumnDefinitions>
+        <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+      <ListView x:Name="Configs" MaxHeight="360" SelectionChanged="SelectionChanged">
         <ListView.ItemTemplate>
           <DataTemplate>
             <Grid ColumnSpacing="8">
@@ -38,11 +115,18 @@
           </DataTemplate>
         </ListView.ItemTemplate>
       </ListView>
-      <StackPanel Orientation="Horizontal" Spacing="8">
+      <Border x:Name="Details" Grid.Row="1" Background="{ThemeResource CardBackgroundFillColorDefaultBrush}" Padding="16" CornerRadius="10">
+        <StackPanel Spacing="10">
+          <TextBlock x:Name="ModTitle" Text="Select a mod" Style="{ThemeResource SubtitleTextBlockStyle}" TextWrapping="Wrap"/>
+          <TextBlock x:Name="ModIdentity" TextWrapping="Wrap" IsTextSelectionEnabled="True" FontFamily="Cascadia Mono"/>
+          <TextBlock x:Name="ModPrivacy" Text="Select a row for details. Check boxes to include configs in an export." TextWrapping="Wrap"/>
         <Button x:Name="ReviewButton" Content="Review keys" IsEnabled="False" Click="Review"/>
         <Button x:Name="PreviewButton" Content="Preview original JSON" IsEnabled="False" Click="Preview"/>
+        </StackPanel>
+      </Border>
+      </Grid>
       </StackPanel>
-      <StackPanel Orientation="Horizontal" Spacing="8">
+      <StackPanel x:Name="ArchiveActions" Orientation="Horizontal" Spacing="8">
         <Button x:Name="BackupButton" Content="Private backup" Click="Backup" IsEnabled="False"/>
         <Button x:Name="ExportButton" Content="Export bundle ZIP" Click="Export" IsEnabled="False"
                 Style="{ThemeResource AccentButtonStyle}"/>
@@ -55,7 +139,27 @@
         <Button x:Name="RestoreButton" Content="Restore ZIP" Click="RestoreZip" IsEnabled="False"/>
       </StackPanel>
       <TextBlock x:Name="OperationStatus" TextWrapping="Wrap" IsTextSelectionEnabled="True"/>
-      <TextBlock Text="Choose a configuration file. Its contents will remain unchanged." TextWrapping="Wrap"/>
+      <ListView x:Name="Diff" MaxHeight="420" SelectionMode="None" HorizontalContentAlignment="Stretch">
+        <ListView.ItemTemplate>
+          <DataTemplate>
+            <StackPanel Spacing="4" Padding="0,8">
+              <TextBlock Text="{Binding Key}" FontWeight="SemiBold" TextWrapping="Wrap"/>
+              <Border Background="#25FF746C" Padding="10,6" CornerRadius="5">
+                <TextBlock FontFamily="Cascadia Mono" TextWrapping="Wrap" IsTextSelectionEnabled="True"><Run Text="− Previous   "/><Run Text="{Binding Before}"/></TextBlock>
+              </Border>
+              <Border Background="#297DD3A8" Padding="10,6" CornerRadius="5">
+                <TextBlock FontFamily="Cascadia Mono" TextWrapping="Wrap" IsTextSelectionEnabled="True"><Run Text="+ Current    "/><Run Text="{Binding After}"/></TextBlock>
+              </Border>
+            </StackPanel>
+          </DataTemplate>
+        </ListView.ItemTemplate>
+      </ListView>
+      <StackPanel x:Name="Preferences" Spacing="12">
+        <ComboBox x:Name="ThemeChoice" Header="Appearance">
+          <ComboBoxItem Content="System"/><ComboBoxItem Content="Light"/><ComboBoxItem Content="Dark"/>
+        </ComboBox>
+        <ToggleSwitch x:Name="SystemAccent" Header="Use Windows accent instead of Evermore Pink"/>
+        <TextBlock Text="Choose a configuration file. Its contents will remain unchanged." TextWrapping="Wrap"/>
       <Border Background="{ThemeResource CardBackgroundFillColorDefaultBrush}" CornerRadius="8" Padding="16">
         <StackPanel Spacing="6">
           <TextBlock Text="{x:Bind ViewModel.FileName, Mode=OneWay}" FontWeight="SemiBold" TextWrapping="Wrap"/>
@@ -64,7 +168,9 @@
       </Border>
       <Button Content="Choose file" Click="ChooseFile"/>
     </StackPanel>
+      </StackPanel>
     </ScrollViewer>
+    </NavigationView>
     <Button x:Name="CancelRestore" Content="Stop after current file" Visibility="Collapsed"
             HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="12" Click="StopRestore"/>
   </Grid>

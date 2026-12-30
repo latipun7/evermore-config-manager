@@ -83,6 +83,17 @@ public sealed class RestorePlan
         BackupVerified = true;
     }
 
+    public static bool GameRunning()
+    {
+        foreach (var name in new[] { "Stardew Valley", "StardewValley", "StardewModdingAPI" })
+        {
+            var matches = System.Diagnostics.Process.GetProcessesByName(name);
+            foreach (var process in matches) process.Dispose();
+            if (matches.Length > 0) return true;
+        }
+        return false;
+    }
+
     public void Execute(CancellationToken token = default, Action<int>? progress = null)
     {
         if (started || Count == 0) throw new InvalidOperationException("No pending restore plan.");
@@ -109,6 +120,7 @@ public sealed class RestorePlan
         {
             token.ThrowIfCancellationRequested();
             Validate(target, steam);
+            if (GameRunning()) throw new InvalidOperationException("Close Stardew Valley before restoring.");
             var original = target.Item.OriginalBytes();
             using (var file = new FileStream(target.Destination, FileMode.Open, FileAccess.ReadWrite, FileShare.None))
             {

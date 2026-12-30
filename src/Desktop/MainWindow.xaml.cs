@@ -1,4 +1,4 @@
-using Evermore.ConfigManager.Core;
+﻿using Evermore.ConfigManager.Core;
 using Evermore.ConfigManager.Infrastructure;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml;
@@ -10,7 +10,7 @@ public sealed partial class MainWindow : Window
 {
     public MainViewModel ViewModel { get; } = new();
 
-    public MainWindow() => InitializeComponent();
+
 
     private string? detected;
     private string? active;
@@ -28,6 +28,7 @@ public sealed partial class MainWindow : Window
             var location = await Task.Run(SteamLocations.Resolve);
             detected = location.Detected;
             ShowFolder(location.Saved);
+            await ScanAsync();
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
@@ -40,7 +41,8 @@ public sealed partial class MainWindow : Window
     {
         active = saved ?? detected;
         ScanButton.IsEnabled = active != null;
-        RestoreButton.IsEnabled = active != null;
+        UpdateGame();
+        TotalCount.Text = EligibleCount.Text = BlockedCount.Text = "—";
         items = [];
         BindScan();
         ScanStatus.Text = "Scan to check privacy flags. Ready does not guarantee privacy.";
@@ -62,6 +64,8 @@ public sealed partial class MainWindow : Window
         if (baseline != null) OperationStatus.Text = "Scan updated. Compare again to refresh the changelog.";
         baseline = null;
         comparison = [];
+        Diff.ItemsSource = null;
+
         CompareButton.IsEnabled = items.Any(i => i.Eligible);
         selection.Update(active, items);
         foreach (var row in selection.Rows)
@@ -92,6 +96,13 @@ public sealed partial class MainWindow : Window
 
     private void SelectionChanged(object sender, SelectionChangedEventArgs args)
     {
+        var mod = CurrentConfig;
+        ModTitle.Text = mod?.Name ?? "Select a mod";
+        ModIdentity.Text = mod == null ? "" : $"{mod.Id}\n{mod.Path}";
+        ModPrivacy.Text = mod == null
+            ? "Select a row for details. Check boxes to include configs in an export."
+            : $"{mod.Status} · {mod.Findings.Length} privacy findings";
+        Diff.ItemsSource = comparison.FirstOrDefault(c => c.Path == mod?.Path)?.Settings;
         PreviewButton.IsEnabled = CurrentConfig is ModConfig { Status: not ConfigStatus.Invalid };
         ReviewButton.IsEnabled = CurrentConfig is ModConfig
             { Status: ConfigStatus.Review or ConfigStatus.Sensitive or ConfigStatus.Reviewed };
@@ -121,12 +132,16 @@ public sealed partial class MainWindow : Window
         if (active is not { } root) return;
         Workspace.IsEnabled = false;
         ScanButton.IsEnabled = ReviewButton.IsEnabled = false;
+        TotalCount.Text = EligibleCount.Text = BlockedCount.Text = "—";
         items = [];
         Configs.ItemsSource = null;
         ScanStatus.Text = "Scanning configurations…";
         try
         {
             items = await Task.Run(() => ModScanner.Scan(root, reviews.Current()));
+            TotalCount.Text = items.Count.ToString();
+            EligibleCount.Text = items.Count(i => i.Eligible).ToString();
+            BlockedCount.Text = items.Count(i => !i.Eligible).ToString();
             ScanStatus.Text = $"{items.Count} configs · {items.Count(i => !i.Eligible)} blocked. Ready does not guarantee privacy.";
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException)

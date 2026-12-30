@@ -1,12 +1,12 @@
-# Evermore Config Manager 2.0
+﻿# Evermore Config Manager 2.0
 
 This early WinUI 3 rewrite targets Windows x64 and .NET 10. The desktop
-shell selects a file and displays its name and path. The command line
+app opens on Home and scans the active Mods folder. The command line
 supports read-only ZIP comparison and live Mods verification. The desktop
 app scans configs, reviews privacy findings and creates private backups
 and public bundles, compares settings and restores trusted ZIPs.
 
-See the [2.0 architecture and implementation plan](docs/architecture.md)
+Read the [product and UX decisions](docs/product-ux.md) before planning or changing workflows. See the [2.0 architecture and implementation plan](docs/architecture.md)
 and the [1.5.1 compatibility baseline](docs/legacy-1.5.1.md).
 
 ## Build and run
@@ -21,7 +21,7 @@ dotnet run --project src/Desktop --no-build
 ```
 
 The desktop app runs unpackaged and includes the Windows App SDK runtime.
-Choose a local file and verify its name and full path. Open the picker
+In Settings, choose a local file and verify its name and full path. Open the picker
 again and cancel. The previous selection should remain visible.
 
 ## Locate and verify Mods
