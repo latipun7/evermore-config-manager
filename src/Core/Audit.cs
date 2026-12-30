@@ -39,14 +39,20 @@ public sealed class Snapshot
     }
 }
 
-public enum AuditStatus { Invalid, Added, Removed, Identical, Modified }
+public enum AuditStatus { Invalid, Added, Removed, Identical, Modified, Missing, Unmanaged, LegacyCandidate }
 
 public sealed record AuditRow(string Path, AuditStatus Status, ImmutableArray<string> Pointers);
 
 public static class Audit
 {
     public static ImmutableArray<AuditRow> Compare(Snapshot before, Snapshot after,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default) => CompareInputs(before, after, false, null, cancellationToken);
+
+    public static ImmutableArray<AuditRow> Verify(Snapshot current, Snapshot active, Snapshot? previous = null,
+        CancellationToken cancellationToken = default) => CompareInputs(current, active, true, previous, cancellationToken);
+
+    private static ImmutableArray<AuditRow> CompareInputs(Snapshot before, Snapshot after, bool live,
+        Snapshot? previous, CancellationToken cancellationToken)
     {
         var a = before.Documents;
         var b = after.Documents;
@@ -60,8 +66,13 @@ public static class Audit
             var changes = ImmutableArray.CreateBuilder<string>();
             AuditStatus status;
             if ((hasBefore && left is null) || (hasAfter && right is null)) status = AuditStatus.Invalid;
-            else if (!hasBefore) status = AuditStatus.Added;
-            else if (!hasAfter) status = AuditStatus.Removed;
+            else if (!hasBefore)
+            {
+                status = !live ? AuditStatus.Added :
+                    previous?.Documents.GetValueOrDefault(path) is not null
+                        ? AuditStatus.LegacyCandidate : AuditStatus.Unmanaged;
+            }
+            else if (!hasAfter) status = live ? AuditStatus.Missing : AuditStatus.Removed;
             else
             {
                 Diff(left, right, "", changes, cancellationToken);
@@ -88,14 +99,21 @@ public static class Audit
         else if (!JToken.DeepEquals(left, right)) changes.Add(path);
     }
 
-    public static string Markdown(ImmutableArray<AuditRow> rows)
+    private static string Label(AuditStatus status) =>
+        status == AuditStatus.LegacyCandidate ? "Legacy candidate" : status.ToString();
+
+    public static string Markdown(ImmutableArray<AuditRow> rows, bool live = false)
     {
         var text = new StringBuilder("# Evermore configuration audit").AppendLine().AppendLine();
+        if (live)
+            text.AppendLine("Active Mods compared with the current ZIP. Missing paths may be optional.")
+                .AppendLine("A legacy candidate may have been regenerated. Never delete it based on this status alone.")
+                .AppendLine();
         foreach (var group in rows.GroupBy(row => row.Status).OrderBy(group => group.Key))
-            text.AppendLine($"- {group.Key}: {group.Count()}");
+            text.AppendLine($"- {Label(group.Key)}: {group.Count()}");
         text.AppendLine().AppendLine("| Status | Path | Changed keys |").AppendLine("| --- | --- | --- |");
         foreach (var row in rows)
-            text.AppendLine($"| {row.Status} | {Cell(row.Path)} | {string.Join("<br>", row.Pointers.Select(Cell))} |");
+            text.AppendLine($"| {Label(row.Status)} | {Cell(row.Path)} | {string.Join("<br>", row.Pointers.Select(Cell))} |");
         return text.ToString();
     }
 

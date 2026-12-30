@@ -90,6 +90,7 @@ internal static class AuditTests
                     File.ReadAllText(cliReport) == report, "Desktop CLI");
                 Console.WriteLine("Desktop CLI passed.");
             }
+            CheckLive(directory.FullName, args);
             CheckLimits(FileIn("limits.zip"), source, Reject);
             Console.WriteLine("ZIP audit, privacy and limits passed.");
         }
@@ -97,6 +98,80 @@ internal static class AuditTests
         {
             directory.Delete(recursive: true);
         }
+    }
+
+    private static void CheckLive(string root, string[] args)
+    {
+        string Folder(string name) => Directory.CreateDirectory(Path.Combine(root, name)).FullName;
+        var settings = Folder("settings");
+        var discovery = new ModsDiscovery(settings);
+        var steam = Folder("Steam");
+        var library = Folder("Custom Library");
+        var game = Folder("Custom Library/steamapps/common/Custom Game");
+        var mods = Folder("Custom Library/steamapps/common/Custom Game/Mods");
+        File.WriteAllText(Path.Combine(Folder("Steam/config"), "libraryfolders.vdf"),
+            $"\"path\" \"{library.Replace(@"\", @"\\")}\"");
+        File.WriteAllText(Path.Combine(library, "steamapps", "appmanifest_413150.acf"),
+            "\"installdir\" \"Custom Game\"");
+        ModsLocation Resolve() => discovery.Resolve([], [steam]);
+        Check(Resolve().Active == null, "Missing game executable");
+        File.WriteAllText(Path.Combine(game, "Stardew Valley.exe"), "");
+        Check(Resolve().Detected == mods && ModsDiscovery.Detect([game], []) == mods, "Steam discovery");
+        var legacy = Folder("legacy");
+        var preference = Path.Combine(settings, "mods-folder.txt");
+        File.WriteAllText(preference, legacy);
+        Check(Resolve().Active == legacy && Resolve().Detected == mods, "Legacy folder priority");
+        var manual = Folder("manual");
+        discovery.Save(manual);
+        Check(Resolve().Active == manual, "Saved folder");
+        Directory.Delete(manual);
+        Check(Resolve().Active == mods, "Missing saved folder");
+        discovery.Save(null);
+        Check(Resolve().Active == mods && File.ReadAllText(preference) == legacy, "Reset without legacy writes");
+
+        void Mod(string name, string? json = "{}")
+        {
+            var dir = Directory.CreateDirectory(Path.Combine(mods, name)).FullName;
+            File.WriteAllText(Path.Combine(dir, "manifest.json"), "{}");
+            if (json != null) File.WriteAllText(Path.Combine(dir, "config.json"), json);
+        }
+        Mod("group/Alpha", "{x:'private-value'}");
+        Mod("Old");
+        Mod("Extra");
+        Mod("Invalid", "[");
+        Mod("Parent", null);
+        Mod("Parent/Nested");
+        Mod(".hidden");
+        Mod("smapi-internal");
+        Mod("SMAPI");
+        var current = Path.Combine(root, "current.zip");
+        var previous = Path.Combine(root, "previous.zip");
+        var output = Path.Combine(root, "live.md");
+        Write(current, ("group/alpha/config.json", "{x:1}"), ("Missing/config.json", "{}"));
+        Write(previous, ("Old/config.json", "{}"), ("Extra/config.json", "["));
+        var zip = new ZipSnapshotSource();
+        var active = new ModsSnapshotSource().Read(mods);
+        var baseline = zip.Read(current);
+        var rows = Audit.Verify(baseline, active, zip.Read(previous));
+        Check(rows.Select(r => r.Status).SequenceEqual([AuditStatus.Unmanaged, AuditStatus.Modified,
+            AuditStatus.Invalid, AuditStatus.Missing, AuditStatus.LegacyCandidate]), "Live classification");
+        Check(Audit.Verify(baseline, active).Count(r => r.Status == AuditStatus.Unmanaged) == 2,
+            "Live audit without previous ZIP");
+        var command = new ZipAuditCommand(zip);
+        Check(command.Run(["--audit", current, mods, output, previous], TextWriter.Null) == 0, "Live CLI");
+        var report = File.ReadAllText(output);
+        Check(report.Contains("Legacy candidate") && !report.Contains("private-value"), "Live report privacy");
+        if (args is ["--desktop", var executable])
+        {
+            var destination = Path.Combine(root, "live desktop.md");
+            using var process = Process.Start(new ProcessStartInfo(executable)
+            {
+                ArgumentList = { "--audit", current, mods, destination, previous }
+            })!;
+            Check(process.WaitForExit(30000) && process.ExitCode == 0 &&
+                File.ReadAllText(destination) == report, "Live desktop CLI");
+        }
+        Console.WriteLine("Steam discovery, preferences and live verification passed.");
     }
 
     private static void CheckLimits(string path, ZipSnapshotSource source, Action<string> reject)
