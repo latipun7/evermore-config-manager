@@ -40,6 +40,14 @@ public sealed partial class MainWindow
         Root.Loaded += (_, _) => PaintAccent();
         PaintAccent();
         ready = true;
+#if DEBUG
+        if (Environment.GetCommandLineArgs() is [_, "--test-accent"])
+        {
+            Surface.Loaded -= LoadLocation;
+            Root.Loaded += TestAccent;
+            return;
+        }
+#endif
         ThemeChoice.SelectionChanged += AppearanceChanged;
         SystemAccent.Toggled += AppearanceChanged;
         monitor.Tick += (_, _) => UpdateGame();
@@ -115,7 +123,8 @@ public sealed partial class MainWindow
                      { ("", 255, 32), ("PointerOver", 228, 48), ("Pressed", 204, 64) })
             {
                 var fill = Tint(opacity);
-                foreach (var prefix in new[] { "AccentButtonBackground", "CheckBoxCheckBackgroundFillChecked",
+                foreach (var prefix in new[] { "AccentButtonBackground", "HyperlinkButtonForeground",
+                    "RadioButtonOuterEllipseCheckedStroke", "RadioButtonOuterEllipseCheckedFill", "CheckBoxCheckBackgroundFillChecked",
                     "CheckBoxCheckBackgroundStrokeChecked", "ToggleSwitchFillOn", "ToggleSwitchStrokeOn" })
                     brushes[prefix + state] = fill;
                 brushes["ListViewItemSelectionIndicator" + state + "Brush"] = fill;
@@ -123,6 +132,15 @@ public sealed partial class MainWindow
             }
             return brushes;
         }
+    }
+
+    private Task<ContentDialogResult> ShowDialog(ContentDialog dialog)
+    {
+        // WinUI hosts dialogs in a popup outside the window's resource scope.
+        dialog.XamlRoot = Root.XamlRoot;
+        dialog.RequestedTheme = Root.ActualTheme;
+        if (!SystemAccent.IsOn) dialog.Resources.MergedDictionaries.Add(CreateAccentResources());
+        return dialog.ShowAsync().AsTask();
     }
 
     private void ApplyControlAccent()

@@ -14,6 +14,7 @@
     <ApplicationManifest>app.manifest</ApplicationManifest>
   </PropertyGroup>
   <ItemGroup>
+    <Compile Include="../../tests/DesktopAccent.cs" Link="DesktopAccent.cs" Condition="'$(Configuration)' == 'Debug'" />
     <Content Include="Assets/*" CopyToOutputDirectory="PreserveNewest"/>
     <ProjectReference Include="../Core/Core.csproj" />
     <ProjectReference Include="../Infrastructure/Infrastructure.csproj" />

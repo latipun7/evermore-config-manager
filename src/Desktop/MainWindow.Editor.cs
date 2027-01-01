@@ -8,6 +8,13 @@ namespace Evermore.ConfigManager;
 
 public sealed partial class MainWindow
 {
+    private static ContentDialog CreateEditorDialog(UIElement surface, TextBlock message) => new()
+    {
+        Content = new StackPanel { Spacing = 10, Children = { surface, message } },
+        PrimaryButtonText = "Save config", CloseButtonText = "Discard",
+        PrimaryButtonStyle = (Style)Application.Current.Resources["AccentButtonStyle"]
+    };
+
     private async void EditJson(object sender, RoutedEventArgs args)
     {
         if (active is not { } root || CurrentConfig is not { } item || RestorePlan.GameRunning()) return;
@@ -42,14 +49,7 @@ public sealed partial class MainWindow
             Text = "Contains original private values. Saving writes UTF-8 after verifying a private backup.",
             TextWrapping = TextWrapping.Wrap, IsTextSelectionEnabled = true
         };
-        var dialog = new ContentDialog
-        {
-            XamlRoot = Content.XamlRoot, RequestedTheme = Root.ActualTheme,
-            Content = new StackPanel { Spacing = 10, Children = { surface, message } },
-            PrimaryButtonText = "Save config", CloseButtonText = "Discard",
-            PrimaryButtonStyle = (Style)Application.Current.Resources["AccentButtonStyle"]
-        };
-        if (!SystemAccent.IsOn) dialog.Resources.MergedDictionaries.Add(CreateAccentResources());
+        var dialog = CreateEditorDialog(surface, message);
         bool saved = false;
         editor = surface;
         editDialog = dialog;
@@ -99,7 +99,7 @@ public sealed partial class MainWindow
         };
         try
         {
-            await dialog.ShowAsync();
+            await ShowDialog(dialog);
             if (saved)
                 await ScanAsync();
         }

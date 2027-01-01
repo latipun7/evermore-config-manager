@@ -171,11 +171,11 @@ public sealed partial class MainWindow : Window
         if (CurrentConfig is not ModConfig item) return;
         using var reader = new StreamReader(new MemoryStream(item.OriginalBytes()));
         var preview = JsonView(reader.ReadToEnd(), true);
-        await new ContentDialog
+        await ShowDialog(new ContentDialog
         {
-            XamlRoot = Content.XamlRoot, RequestedTheme = Root.ActualTheme, Title = "Original JSON · May contain private values",
+            Title = "Original JSON · May contain private values",
             Content = preview, CloseButtonText = "Close"
-        }.ShowAsync();
+        });
     }
 
     private async void Scan(object sender, RoutedEventArgs args) => await ScanAsync();
@@ -221,11 +221,11 @@ public sealed partial class MainWindow : Window
     {
         var dialog = new ContentDialog
         {
-            XamlRoot = Content.XamlRoot, Title = title, Content = text,
+            Title = title, Content = text,
             PrimaryButtonText = primary, SecondaryButtonText = secondary, CloseButtonText = "Cancel",
             DefaultButton = ContentDialogButton.Close
         };
-        return dialog.ShowAsync().AsTask();
+        return ShowDialog(dialog);
     }
 
     private async void Review(object sender, RoutedEventArgs args)

@@ -97,13 +97,13 @@ public sealed partial class MainWindow
         panel.Children.Add(list);
         var dialog = new ContentDialog
         {
-            XamlRoot = Content.XamlRoot, RequestedTheme = Root.ActualTheme, Title = "Manage review decisions",
+            Title = "Manage review decisions",
             Content = panel, PrimaryButtonText = "Reset selected", IsPrimaryButtonEnabled = false,
             SecondaryButtonText = "Reset all", IsSecondaryButtonEnabled = rows.Length > 0,
             CloseButtonText = "Close", DefaultButton = ContentDialogButton.Close
         };
         list.SelectionChanged += (_, _) => dialog.IsPrimaryButtonEnabled = list.SelectedIndex >= 0;
-        var choice = await dialog.ShowAsync();
+        var choice = await ShowDialog(dialog);
         if (choice == ContentDialogResult.Secondary)
             await ConfirmReset(null, "Remove all remembered and session decisions across every Mods folder.");
         else if (choice == ContentDialogResult.Primary && list.SelectedIndex >= 0)

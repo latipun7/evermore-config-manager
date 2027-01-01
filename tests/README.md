@@ -27,6 +27,19 @@ only that window. Pass `-KeepOpen` to review the build or `-Executable` for a
 different output path. Close the game before running restore and save tests
 because the live process guard applies even to disposable files.
 
+For accent changes, run the Debug-only WinUI test on an interactive desktop
+with Windows high contrast off. It opens a temporary window, skips Mods
+discovery and does not persist appearance changes.
+
+```powershell
+& .\src\Desktop\bin\Debug\net10.0-windows10.0.22621.0\win-x64\Evermore.ConfigManager.exe --test-accent | Out-Host
+if ($LASTEXITCODE -ne 0) { throw "Desktop accent regression" }
+```
+
+The test reads template brushes in Light and Dark while switching Evermore →
+Windows → Evermore. It checks normal, hover and pressed states for page and
+dialog accent buttons, neutral Discard, an About link and a checked radio.
+
 ## Coverage
 
 | Suite | Regression checks |

@@ -367,7 +367,7 @@
         <TextBlock Text="One entry per line across all mods. Matches block export of the affected config until reviewed. Exclude omits the entire property, including an array or object. Include shares it. Rules are saved locally as plain text. Never enter secrets here." TextWrapping="Wrap"/>
         <TextBox x:Name="PrivateKeys" Header="Key names · exact, case-insensitive" PlaceholderText="Example: CustomPlayerName" AcceptsReturn="True" MinHeight="70" MaxHeight="160" IsSpellCheckEnabled="False"/>
         <TextBox x:Name="PrivateValues" Header="String values · contains, case-insensitive" PlaceholderText="Example: My private farm" AcceptsReturn="True" MinHeight="70" MaxHeight="160" IsSpellCheckEnabled="False" IsTextPredictionEnabled="False"/>
-        <Button Content="Save rules and rescan" Click="SaveRules" Style="{ThemeResource AccentButtonStyle}"/>
+        <Button x:Name="SaveRulesButton" Content="Save rules and rescan" Click="SaveRules" Style="{ThemeResource AccentButtonStyle}"/>
         <TextBlock x:Name="RuleStatus" TextWrapping="Wrap"/>
       </StackPanel>
       <StackPanel x:Name="AboutPanel" Spacing="14">

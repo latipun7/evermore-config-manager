@@ -59,13 +59,12 @@ public sealed partial class MainWindow
 
             var dialog = new ContentDialog
             {
-                XamlRoot = Content.XamlRoot, RequestedTheme = Root.ActualTheme,
                 Title = "Select from previous ZIP",
                 Content = new ScrollViewer { Content = panel, MaxHeight = 400 },
                 PrimaryButtonText = "Apply selection", IsPrimaryButtonEnabled = zip.EligibleCount > 0,
                 CloseButtonText = "Cancel", DefaultButton = ContentDialogButton.Close
             };
-            if (await dialog.ShowAsync() != ContentDialogResult.Primary || rows != selection.Rows) return;
+            if (await ShowDialog(dialog) != ContentDialogResult.Primary || rows != selection.Rows) return;
             bulkChange = true;
             try { selection.ApplyPrevious(zip, replace.IsChecked == true); }
             finally { bulkChange = false; }

@@ -1,4 +1,4 @@
-﻿# Evermore product and UX decisions
+# Evermore product and UX decisions
 
 This is the agreed design direction from seven discovery rounds. Use it across sessions when designing, implementing or reviewing features. A decision describes intended behavior. Check the implementation and tests before claiming that a feature ships. Record later changes here with their rationale.
 
@@ -118,3 +118,11 @@ then the current ZIP. Use relative config paths and isolated archive selections.
 Apply masking and exclusions to both sides. Keep JSON quotes readable in
 Markdown. After saving a changelog, private backup or public bundle, offer
 Open file and Open folder with icons for the latest successful result per page.
+
+## Accent behavior
+
+Apply the selected accent to primary buttons, dialog actions, links, checked
+radio buttons, checkboxes, toggles, selection indicators and hover and pressed
+states. Dialogs follow the app theme and accent. Keep Discard neutral. Preserve
+Windows high contrast. The Debug desktop accent regression check covers both
+app themes and switching between Evermore and Windows accents.
