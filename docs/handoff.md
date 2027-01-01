@@ -2,6 +2,9 @@
 
 ## Current state
 
+Smoke now reports managed test failures to stderr with the stack trace and
+exits with code 1. Verified with a missing desktop executable and a passing suite.
+
 Export now supports Select from ZIP with Replace/Add, a preview and membership
 filters. Matching uses relative paths. Check the native picker, preview and
 filter interactions manually with disposable ZIPs before packaging.
