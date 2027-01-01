@@ -9,7 +9,7 @@ public sealed record ModsLocation(string? Detected, string? Saved)
 
 public sealed class ModsDiscovery(string settingsRoot)
 {
-    private string Preference => Path.Combine(settingsRoot, "v2", "mods-folder.txt");
+    private string Preference => Path.Combine(settingsRoot, "mods-folder.txt");
     private static bool Local(string? path) => !string.IsNullOrWhiteSpace(path) &&
         Path.IsPathFullyQualified(path) && !path.StartsWith(@"\\") && !path.StartsWith("//") &&
         path.IndexOfAny(Path.GetInvalidPathChars()) < 0;
@@ -59,7 +59,7 @@ public sealed class ModsDiscovery(string settingsRoot)
     public ModsLocation Resolve(IEnumerable<string?> installs, IEnumerable<string?> roots)
     {
         var detected = Detect(installs, roots);
-        var preference = File.Exists(Preference) ? Preference : Path.Combine(settingsRoot, "mods-folder.txt");
+        var preference = Preference;
         try
         {
             if (File.Exists(preference) && new FileInfo(preference).Length <= 65536)
@@ -77,7 +77,6 @@ public sealed class ModsDiscovery(string settingsRoot)
         if (path != null && (!Local(path) || !Directory.Exists(path)))
             throw new ArgumentException("Choose an existing local directory.");
         Directory.CreateDirectory(Path.GetDirectoryName(Preference)!);
-        // An empty v2 preference explicitly overrides a legacy saved folder.
         File.WriteAllText(Preference, path is null ? "" : Path.GetFullPath(path));
     }
 }

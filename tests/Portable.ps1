@@ -1,4 +1,4 @@
-﻿param([Parameter(Mandatory)][string]$Folder)
+param([Parameter(Mandatory)][string]$Folder)
 $ErrorActionPreference = 'Stop'
 foreach ($file in @(
     'Evermore.ConfigManager.exe', 'Evermore.ConfigManager.dll', 'Evermore.ConfigManager.Core.dll',
@@ -11,6 +11,8 @@ foreach ($file in @(
 )) {
     if (!(Test-Path -LiteralPath (Join-Path $Folder $file) -PathType Leaf)) { throw "Missing package file: $file" }
 }
+$version = ([xml](Get-Content "$PSScriptRoot\..\Directory.Build.props" -Raw)).Project.PropertyGroup.Version
+& "$PSScriptRoot\ReleaseVersion.ps1" -Folder $Folder -Version $version
 $config = Get-Content -Raw -LiteralPath (Join-Path $Folder 'Evermore.ConfigManager.runtimeconfig.json') | ConvertFrom-Json
 if ($config.runtimeOptions.includedFrameworks.name -notcontains 'Microsoft.NETCore.App') {
     throw 'The published app does not include the .NET runtime.'

@@ -64,6 +64,9 @@ try {
     $close.GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke()
     Start-Sleep -Milliseconds 400
     Test-EvermorePage 'AboutLink' @('BuildVersion','DataPath') @('PrivateKeys')
+    $version = (Get-Item -LiteralPath $Executable).VersionInfo.ProductVersion
+    if ((Wait-EvermoreControl 'BuildVersion').Current.Name -notlike "Version $version *") { throw "Unexpected release version." }
+    if ((Wait-EvermoreControl 'DataPath').Current.Name -notlike '*\Evermore') { throw "Unexpected data location." }
     Test-EvermorePage 'HomeLink' @('ScanButton','LocationTitle') @('PrivateKeys','Search')
     if ($KeepOpen) {
         if (!(Find-EvermoreControl 'ExportLink')) { $group.Expand() }

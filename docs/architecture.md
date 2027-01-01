@@ -1,121 +1,158 @@
-# Evermore Config Manager 2.0 architecture
+# Evermore Config Manager architecture
 
-Phase 4.3 design, for implementation in phases 4.4–4.6.
-The current shell only selects a file. The [legacy baseline](legacy-1.5.1.md)
-defines the behavior to reproduce. Recovery after an interrupted restore
-and separate storage for new preferences are proposed changes.
+This guide describes the Windows desktop app and its read-only CLI. See
+[Product, UI and UX](product-ui-ux.md) for design decisions and planned work.
+Start with [the user guide](../README.md) for installation and workflows.
 
-## Dependencies
+## Projects and dependencies
 
-Keep the existing Core, Desktop and Smoke projects. Add Infrastructure
-when the first ZIP reader lands. Create additional projects only when
-there is a concrete dependency to isolate.
+Arrows represent project references.
 
 ```text
-Desktop (WinUI views, Windows integration, CLI entry point)
-    +--> Core (view models, use cases, models and interfaces)
-    +--> Infrastructure (file, archive and settings adapters) --> Core
-Smoke --> Core
+Desktop ──────────► Infrastructure ───► Core
+    └────────────────────────────────► Core
+Smoke ────────────► Infrastructure
+    └─────────────► Core
 ```
 
-An arrow means a project reference. Core targets plain net10.0 and
-has no dependency on WinUI, the registry or installed Steam libraries.
-Keep MainViewModel there while it uses only standard .NET bindings.
-Desktop constructs dependencies at startup and injects them through
-constructors. Keep registry reads in Desktop behind a Steam location
-provider. Core evaluates candidate locations against fixture data.
-Infrastructure implements the storage interfaces defined by Core.
-Exercise the adapters with temporary files in integration tests.
-
-| Owner | Responsibilities |
+| Project | Responsibilities |
 | --- | --- |
-| Core / Discovery | Resolve saved and automatic roots independently. Walk manifests and classify scan results. |
-| Core / Configuration | Parse JSON, preserve input bytes and compare document values. |
-| Core / Audit | Compare snapshots, classify paths and produce value-free Markdown. |
-| Core / Privacy | Classify findings, resolve remembered decisions and construct sanitized output. |
-| Core / Archives | Plan private backup, bundle export and restore. Enforce eligibility before writes. |
-| Core / Presentation | Keep filters, selections, progress, review state and commands independent of controls. |
-| Infrastructure | Enumerate files, validate ZIP entries, read bounded streams, persist preferences and execute approved writes. |
-| Desktop | Own pickers, dialogs, UI dispatch, startup routing and exit codes. |
+| [Desktop](../src/Desktop) | .NET 10 Windows x64, WinUI 3, application startup, registry access, pickers, dialogs, view state and CLI routing |
+| [Infrastructure](../src/Infrastructure) | Discovery, filesystem traversal, scan limits, persistence, ZIP streams, game checks, archive writes and recovery |
+| [Core](../src/Core) | Platform-independent .NET 10 models, JSON parsing, drafts, privacy classification, selection, review, comparison and Markdown |
+| [Smoke](../tests/Smoke) | Console test runner, disposable fixtures and optional desktop process checks |
 
-These are logical areas. Introduce interfaces at I/O boundaries and keep
-deterministic transformations directly callable in tests.
+Core uses Newtonsoft.Json for config documents. Infrastructure implements
+`ISnapshotSource` for ZIPs and live folders. Desktop coordinates operations in
+the partial `MainWindow` class. Smoke can launch a built executable without a
+project reference to WinUI.
 
-## First implementation slice: compare two ZIPs
+## Application lifecycle
 
-Start here because it needs neither an installed game nor permission to
-change a profile. Reuse this comparison engine for live verification.
+[App.xaml.cs](../src/Desktop/App.xaml.cs) handles CLI arguments before opening
+a window. `--detect` prints detected and active Mods paths and the file count.
+`--audit` invokes `ZipAuditCommand`. Neither path runs desktop data migration.
 
-1. Read each archive through a read-only snapshot source. Normalize path
-   separators, reject invalid segments and duplicate paths using ordinal
-   case-insensitive matching. Enforce 10,000 configs, 16,000,000 bytes
-   per config and 128,000,000 bytes per input while reading. Reject an
-   empty config ZIP. Never extract entries to disk.
-2. Keep invalid documents as entries with a parse error. Reject structural
-   archive failures as a whole. Preserve the distinction between invalid,
-   absent and present documents. Use Newtonsoft.Json initially to match
-   the legacy syntax and date handling. Keep JSON tokens internal to Core.
-3. Compare the sorted union of relative paths. Return immutable rows with
-   path, status and changed JSON pointers. Escape pointer segments, treat
-   arrays as whole values and distinguish explicit null from a missing key.
-   An invalid document on either side takes precedence over path status.
-4. Give the full result to the report writer and a filtered projection to
-   the UI. Exclude raw values and parser messages from reports. Create
-   reports exclusively so an existing file survives a name collision.
-5. Route `--audit` to the same use case before constructing a window.
-   Preserve the argument order and exit codes in the baseline. Test the
-   packaged executable's exit status from PowerShell with a waiting caller.
+Normal startup calls `AppStorage.Migrate` before reading preferences. A migration
+I/O or access error opens a diagnostic window instead of loading potentially
+incomplete privacy settings. The shell applies appearance, opens Home, starts
+game monitoring and resolves the Mods location. Debug-only visual checks use
+isolated startup paths.
 
-The first slice passes when synthetic inputs reproduce Added, Removed,
-Modified, Identical and Invalid, a duplicate path fails the operation,
-and a sentinel secret never appears in Markdown. Test exact size limits
-and one byte over, pointer escaping, null versus absent and reordered keys.
+## Discovery and scanning
 
-## State and side effects
+`SteamLocations` reads Windows installation hints. `ModsDiscovery` resolves
+Steam libraries and app manifest 413150, retaining the detected location
+independently of the saved choice. An existing manual folder wins. Resetting
+the choice writes an empty preference.
 
-**Discovery and scanning.** Keep the chosen root and the independently
-detected Steam root separate. An existing saved folder wins at startup.
-An audit of live files uses manifest boundaries without requiring a valid
-UniqueID. The export scan also checks IDs, duplicates and privacy flags.
-Keep scan results immutable. Store selection separately by relative path
-within a root. Clear it on root changes and retain only eligible selections
-on rescan. Filters never change hidden selections.
+`ModsSnapshotSource.ConfigFiles` walks to manifest boundaries. It skips dot
+folders, SMAPI directories and linked directories. Live audit uses config
+paths without requiring a valid mod ID. `ModScanner` additionally reads
+manifest and config bytes, constructs `ModConfig` instances and blocks
+duplicate case-sensitive IDs. Unreadable entries can appear as Invalid.
 
-**Concurrency.** Run scans and comparisons off the UI thread. Pass a
-cancellation token through reads and tag results with a request ID so an
-older scan cannot replace a newer result. Serialize writes per active
-profile and invalidate the snapshot after restore. Keep raw JSON in the
-local preview only. Do not log config contents or decision values.
+The desktop scan permits 10,000 configs, 16,000,000 bytes per file and
+128,000,000 bytes total across configs and manifests. ZIP snapshot reads have
+independent limits of 10,000 configs, 16,000,000 bytes per config and
+128,000,000 bytes per input. Read entries in place. Reject unsafe or duplicate
+config paths, empty config archives and over-limit inputs.
 
-**Preferences.** Read legacy folder and decision files without rewriting
-them. Store new settings under `%LOCALAPPDATA%\Evermore\v2`. Test the
-legacy fingerprint inputs and serialization with synthetic fixtures before
-honoring saved decisions. Unknown or changed findings require review.
+## Configuration editing
 
-| Operation | Input and safeguards |
+`MainWindow.Editor` opens one mod at a time. `SettingsDraft` represents field
+edits and undo state. `JsonEditorText` supports original JSON presentation.
+Drafts are separate from the scanned bytes. Discard writes nothing. Save
+validates the document, builds a single-file edit plan and runs the verified
+backup and write path. A rescan refreshes the UI. Validation cannot guarantee
+that a particular mod accepts a value.
+
+## Privacy and review decisions
+
+`ModConfig` keeps original bytes and a sanitized document. `Privacy.Review`
+classifies credentials, identifiers, paths, URLs and custom matches.
+`ExportRules` loads exact key names and substring rules for values.
+`ReviewStore` combines persisted decisions with session overrides. Fingerprints
+bind a decision to context, property path and value. A changed flagged value
+requires another decision. Session-only choices clear corresponding persisted
+decisions. Private backups always use original bytes.
+
+Pending findings block the affected config. Exclude removes the property from
+the outgoing document. Include can expose its value in the ZIP. Comparison
+masks flagged values even when included. Never log raw settings or use a
+masked display string as a replacement value.
+
+## Comparison and changelog
+
+| Path | Inputs and output |
 | --- | --- |
-| Private backup | Preserve original bytes of all readable valid configs, including flagged values. Check for stale files before publishing the ZIP. |
-| Bundle export | Use only selected eligible configs. Apply exclusions to a copy and serialize formatted UTF-8. Reject pending decisions, invalid data, duplicate IDs and stale input. |
-| Compare ZIP | Keep the selected, masked changelog separate from read-only audit. Omit removed paths as in 1.5.1. |
-| Restore | Plan from a fresh scan and matching valid archive entries, independent of selection. Present changed targets and backup location before confirmation. |
+| CLI audit | `Audit.Compare` compares ZIPs. `Audit.Verify` checks a live folder with optional previous ZIP. Markdown contains paths, statuses and JSON pointers without raw values. |
+| ZIP vs active mods | `Changelog.Compare` compares eligible current export data to a reference. Only active rows appear. |
+| ZIP vs ZIP | `Changelog.CompareArchives` compares both archives by relative path, including removed entries, with its own row selection. |
 
-**Restore recovery.** Derive destinations from scanned files only. Recheck
-root, link targets and file contents before writing. Block linked files
-outside the automatically detected Mods root and warn about Vortex staging.
-Create and verify the pre-restore ZIP before the first write. Record
-progress per file. On failure or cancellation, stop between writes, retain
-the backup and report completed and pending paths. Never claim that a
-multi-file restore is atomic. Test with disposable profiles only.
+Snapshot paths ignore case. Audit distinguishes invalid, absent and present
+documents. Arrays compare as whole values. Changelog output includes checked
+changes, even hidden rows, and can contain unmasked values. CLI audit creates
+a new report exclusively. Exit codes are 0 for a written report, 1 for an
+operation failure and 2 for invalid audit arguments.
 
-## Delivery order after ZIP comparison
+## Bundle export and reference review
 
-1. Add Steam discovery, folder preferences and live audit including
-   previous-ZIP classification. Test missing games and custom libraries.
-2. Add scanning, preview and privacy review. Port legacy fixtures for
-   nested exclusions, changed values and duplicate IDs.
-3. Add private backup and bundle export. Reopen output archives and check
-   original bytes, sanitized values, relative paths and stale-file refusal.
-4. Add masked comparison, changelog and restore. Simulate backup failure,
-   changed targets, interruption and linked files before enabling writes.
-5. Finish WinUI workflows and verify keyboard navigation, DPI, theme,
-   cancellation, CLI behavior and parity against the legacy baseline.
+1. `BundleSelection` stores checks separately from filters. On rescan it keeps
+   eligible paths within the same root. `PreviousBundle` classifies missing,
+   blocked and matched config paths for Add or Replace.
+2. `BundleReview` compares each eligible sanitized document to the reference.
+   Structural equality precedes masking, so a changed mod may have no visible
+   differences. Missing or unreadable reference entries need explicit review
+   when the review requirement is enabled.
+3. The review dialog tracks approvals and export-only overrides. Compatible
+   scalar replacements and omitted new scalars are applied to a copy.
+   Changing an override clears approval. Rescan retains decisions only when
+   identity, original bytes, sanitized output and review details still match.
+4. `ConfigArchive.Export` validates selection, renders reviewed bytes, checks
+   size limits and writes a temporary ZIP. It verifies scanned manifests and
+   original files before publishing without overwrite. The desktop also
+   checks that export rules have not changed. Corrections stay in memory.
+
+## Backup, restore and concurrency
+
+`ConfigArchive.Backup` stores valid originals regardless of privacy decisions.
+`RestorePlan` derives targets from the scan, checks matching archive entries,
+revalidates root and link targets and rejects stale inputs. Linked configs
+require the detected Steam Mods root and a target named config.json. Writes
+can affect Vortex staging. Edits and restores verify the recovery ZIP before
+writing. Restore creates that backup beside the input ZIP.
+
+The desktop moves scans and archive work off the UI thread and disables
+conflicting controls during operations. A timer checks game state every three
+seconds. The write path checks again before modifying files. A file is opened
+exclusively and written in place to preserve hard links. A multi-file restore
+can stop between writes. Its private progress journal records START and DONE
+per path and COMPLETE on success. After interruption inspect any START without
+DONE first. See [recovery instructions](../README.md#restore-and-recovery).
+
+## Local storage
+
+All paths are relative to `%LOCALAPPDATA%\Evermore`.
+
+| Path | Owner and purpose |
+| --- | --- |
+| mods-folder.txt | ModsDiscovery, manual folder choice |
+| appearance.txt | Desktop shell, theme and accent |
+| rules.json | ReviewStore, remembered fingerprints and actions |
+| export-exclusions.json | ExportRules, plain-text private key and value rules |
+| Backups/ | RestorePlan, automatic edit backups and journals |
+
+[AppStorage](../src/Infrastructure/AppStorage.cs) moves recognized files from
+the previous versioned directory. Active preferences replace older root copies
+with unique .bak backups. An existing Backups directory receives an imported
+subdirectory. Completed moves consume their source. Unknown entries remain
+in place. Only an empty old directory is removed.
+
+## Build and verification
+
+`Directory.Build.props` provides the three-part version. Desktop generates
+the manifest and quick start guide under obj. `Publish.ps1` stages a local
+self-contained x64 build, validates layout, notices and version, and writes
+a ZIP and SHA-256 checksum. See [the regression guide](../tests/README.md)
+for fixture tests, interactive WinUI checks and portable verification.

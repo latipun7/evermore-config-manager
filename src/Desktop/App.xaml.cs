@@ -35,6 +35,27 @@ public partial class App : Application
             Environment.Exit(command.Run(arguments, Console.Error));
         }
 
+#if DEBUG
+        if (arguments is not (["--test-review"] or ["--test-accent"]))
+#endif
+        {
+            try { AppStorage.Migrate(AppStorage.Root); }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                window = new Window
+                {
+                    Title = "Evermore Config Manager",
+                    Content = new Microsoft.UI.Xaml.Controls.TextBlock
+                    {
+                        Margin = new Thickness(32),
+                        TextWrapping = TextWrapping.Wrap,
+                        Text = $"Could not migrate settings to {AppStorage.Root}. Close other instances, check file permissions and restart.\n{ex.Message}"
+                    }
+                };
+                window.Activate();
+                return;
+            }
+        }
         window = new MainWindow();
         window.Activate();
     }

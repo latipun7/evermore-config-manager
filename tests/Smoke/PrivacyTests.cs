@@ -1,4 +1,4 @@
-﻿using System.Text;
+using System.Text;
 using System.Text.Json;
 using Evermore.ConfigManager.Core;
 using Evermore.ConfigManager.Infrastructure;
@@ -57,7 +57,7 @@ internal static class PrivacyTests
             Check(store.Current().Count == 0, "No partial edits");
             foreach (var finding in item.Findings) edits[finding.Fingerprint] = Decision.Exclude;
             store.Apply(item, edits, true);
-            var persisted = File.ReadAllText(Path.Combine(settings, "v2", "rules.json"));
+            var persisted = File.ReadAllText(Path.Combine(settings, "rules.json"));
             Check(!persisted.Contains("ApiKey") && !persisted.Contains("host"), "Rule privacy");
             ModConfig Rescan(ReviewStore rules) => ModScanner.Scan(root, rules.Current()).Single(i => i.Name == "Alpha");
             var reviewed = Rescan(new ReviewStore(settings));
@@ -84,8 +84,8 @@ internal static class PrivacyTests
             Check(config.Status == ConfigStatus.Reviewed && Encoding.UTF8.GetString(config.BundleBytes()) == "{}",
                 "Legacy fingerprint");
             migrated.Apply(config, new Dictionary<string, Decision> { [fingerprint] = Decision.Exclude }, false);
-            Check(File.ReadAllText(legacy) == fixture && new ReviewStore(temp.FullName).Current().Count == 0,
-                "Do not overwrite or reimport cleared legacy rules");
+            Check(File.ReadAllText(legacy) != fixture && new ReviewStore(temp.FullName).Current().Count == 0,
+                "Do not reimport cleared rules");
             var exclusionsPath = Path.Combine(settings, "custom.json");
             new ExportRules(["ApiKey"], ["private farm"]).Save(exclusionsPath);
             var exclusions = ExportRules.Load(exclusionsPath).Compile();

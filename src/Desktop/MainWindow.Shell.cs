@@ -8,8 +8,7 @@ namespace Evermore.ConfigManager;
 public sealed partial class MainWindow
 {
     private readonly DispatcherTimer monitor = new() { Interval = TimeSpan.FromSeconds(3) };
-    private readonly string appearanceFile = Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Evermore", "v2", "appearance.txt");
+    private readonly string appearanceFile = Path.Combine(AppStorage.Root, "appearance.txt");
     private bool ready;
 
     public MainWindow()
@@ -225,7 +224,7 @@ public sealed partial class MainWindow
         var export = page == ExportLink;
         var settings = page == PreferencesLink;
         var about = page == AboutLink;
-        PageTitle.Text = about ? "Evermore Config Manager 2.0" : page.Content.ToString();
+        PageTitle.Text = about ? "Evermore Config Manager" : page.Content.ToString();
         Hero.Visibility = Show(home || about);
         Dashboard.Visibility = Show(home);
         PageTitle.Visibility = Show(!home);

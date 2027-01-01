@@ -14,8 +14,7 @@ public sealed partial class MainWindow : Window
     private readonly BundleSelection selection = new();
     private ModConfig? CurrentConfig => (Configs.SelectedItem as BundleRow)?.Config;
     private bool bulkChange;
-    private readonly ReviewStore reviews = new(Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Evermore"));
+    private readonly ReviewStore reviews = new(AppStorage.Root);
 
     private async void LoadLocation(object sender, RoutedEventArgs args)
     {

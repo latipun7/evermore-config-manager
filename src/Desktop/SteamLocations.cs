@@ -5,8 +5,7 @@ namespace Evermore.ConfigManager;
 
 internal static class SteamLocations
 {
-    internal static readonly ModsDiscovery Discovery = new(Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Evermore"));
+    internal static readonly ModsDiscovery Discovery = new(AppStorage.Root);
 
     private static readonly string[] MachineKeys =
         [@"HKEY_LOCAL_MACHINE\SOFTWARE\", @"HKEY_LOCAL_MACHINE\SOFTWARE\WOW6432Node\"];

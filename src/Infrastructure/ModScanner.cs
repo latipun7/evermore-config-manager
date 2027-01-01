@@ -1,4 +1,4 @@
-﻿using System.Text.Json;
+using System.Text.Json;
 using Evermore.ConfigManager.Core;
 
 namespace Evermore.ConfigManager.Infrastructure;
@@ -54,15 +54,14 @@ public sealed class ReviewStore(string settingsRoot)
 
     public void ResetAll()
     {
-        // Keep an empty v2 file so legacy decisions cannot reappear.
         Save(new());
         session.Clear();
     }
-    private string FilePath => Path.Combine(settingsRoot, "v2", "rules.json");
+    private string FilePath => Path.Combine(settingsRoot, "rules.json");
 
     private Dictionary<string, Decision> Load()
     {
-        var path = File.Exists(FilePath) ? FilePath : Path.Combine(settingsRoot, "rules.json");
+        var path = FilePath;
         var result = new Dictionary<string, Decision>();
         if (!File.Exists(path)) return result;
         try

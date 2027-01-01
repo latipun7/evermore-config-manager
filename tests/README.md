@@ -65,7 +65,21 @@ or columns. Avoid blanket replacements of escape sequences.
 The navigation test does not type into live editors, launch external files,
 change preferences, or save real configs. Test native control input, visual
 highlighting, theme changes, scaling, file pickers and process-state transitions
-separately in a disposable workspace. See the [UX checks](../docs/product-ux.md).
+separately in a disposable workspace. See the [UX checks](../docs/product-ui-ux.md).
+
+## Release version
+
+To check version propagation independently of the current release, run a
+temporary Debug build, then rebuild normally before navigation tests.
+
+```powershell
+dotnet build src/Desktop --no-restore -p:Version=1.2.3
+.\tests\ReleaseVersion.ps1 -Folder src/Desktop/bin/Debug/net10.0-windows10.0.22621.0/win-x64 -Version 1.2.3
+dotnet build Evermore.ConfigManager.slnx --no-restore
+```
+
+The check reads executable product metadata, embedded application identity
+and the generated guide. Portable verification repeats it for the release.
 
 ## Portable package
 
