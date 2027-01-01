@@ -393,7 +393,7 @@
         <TextBlock Text="Updates and support" Style="{ThemeResource SubtitleTextBlockStyle}"/>
         <Expander Header="What's new" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch">
           <StackPanel Spacing="8">
-            <TextBlock Text="2.0 alpha · Windows desktop redesign" FontWeight="SemiBold"/>
+            <TextBlock Text="Windows desktop release" FontWeight="SemiBold"/>
             <TextBlock Text="Browse detected mods, edit individual settings or highlighted JSON, and undo pending field changes." TextWrapping="Wrap"/>
             <TextBlock Text="Review privacy findings, set custom privacy rules and compare a previous ZIP before sharing an update." TextWrapping="Wrap"/>
             <TextBlock Text="Create private backups and restore trusted ZIPs with write protection while the game is running." TextWrapping="Wrap"/>

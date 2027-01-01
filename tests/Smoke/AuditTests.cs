@@ -123,11 +123,30 @@ internal static class AuditTests
         Check(Resolve().Active == legacy && Resolve().Detected == mods, "Legacy folder priority");
         var manual = Folder("manual");
         discovery.Save(manual);
-        Check(Resolve().Active == manual, "Saved folder");
+        Check(Resolve().Active == manual && File.ReadAllText(preference) == manual,
+            "Save the Mods folder directly under Evermore");
+        var old = Folder("settings/v2");
+        File.WriteAllText(Path.Combine(old, "mods-folder.txt"), legacy);
+        File.WriteAllText(Path.Combine(old, "appearance.txt"), "4");
+        File.WriteAllText(Path.Combine(old, "rules.json"), "{\"sample\":\"Exclude\"}");
+        new ExportRules(["PrivateKey"], []).Save(Path.Combine(old, "export-exclusions.json"));
+        File.WriteAllText(Path.Combine(Folder("settings/v2/Backups"), "restore.txt"), "original");
+        AppStorage.Migrate(settings);
+        Check(Resolve().Active == legacy && File.ReadAllText(Path.Combine(settings, "appearance.txt")) == "4" &&
+            new ReviewStore(settings).Current()["sample"] == Decision.Exclude &&
+            ExportRules.Load(Path.Combine(settings, "export-exclusions.json")).Keys.Single() == "PrivateKey" &&
+            File.ReadAllText(Path.Combine(settings, "Backups", "restore.txt")) == "original" &&
+            File.ReadAllText(Directory.GetFiles(settings, "mods-folder.txt.*.bak").Single()) == manual,
+            "Migrate settings and backups while preserving displaced preferences");
+        discovery.Save(manual);
+        new ReviewStore(settings).ResetAll();
+        AppStorage.Migrate(settings);
+        Check(Resolve().Active == manual && new ReviewStore(settings).Current().Count == 0 &&
+            !Directory.Exists(old), "Migration is repeatable without resurrecting cleared rules");
         Directory.Delete(manual);
         Check(Resolve().Active == mods, "Missing saved folder");
         discovery.Save(null);
-        Check(Resolve().Active == mods && File.ReadAllText(preference) == legacy, "Reset without legacy writes");
+        Check(Resolve().Active == mods && File.ReadAllText(preference) == "", "Reset the root preference");
 
         void Mod(string name, string? json = "{}")
         {

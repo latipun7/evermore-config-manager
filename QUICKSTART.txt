@@ -1,30 +1,47 @@
-﻿Evermore Config Manager 2.0 alpha | Windows x64
+Evermore Config Manager | Windows x64
 
-1. Extract the entire ZIP into a writable folder outside Stardew Valley/Mods.
-   Keep the EXE, DLLs, Assets and all other files together.
-2. Run Evermore.ConfigManager.exe. This is a standalone desktop app.
-   You do not need the .NET SDK or a SMAPI companion.
-3. Check the Mods folder shown on Home. For a different installation, use
-   Settings > Choose Mods folder. Use Steam restores automatic detection.
-4. Before editing, close Stardew Valley and create a private backup under
-   Backups. Keep the ZIP private and outside the app folder.
-5. In Configs, select a mod and choose Edit settings or Edit original JSON.
-   Save config creates a verified backup. Discard cancels the draft.
+Getting started
+1. Extract the entire ZIP to a writable folder outside Stardew Valley\Mods.
+   Keep the EXE, DLLs, Assets and other files together.
+2. Run Evermore.ConfigManager.exe. No .NET SDK or companion mod is required.
+3. Check the Mods location on Home. In Settings, choose a custom Mods folder
+   or select Use Steam to restore automatic detection.
+4. Before editing, close Stardew Valley and SMAPI. In Backups, choose
+   Private backup. Store this ZIP privately outside the app folder.
 
-Compare
-Choose ZIP vs active mods, or ZIP vs ZIP (previous first, current second).
-Filter by status, select the rows you want and choose Save changelog.
+Edit a config
+In Configs, select a mod and choose Edit settings or Edit original JSON.
+Both editors show private values. Save config verifies a backup before
+writing to disk. Discard closes the draft without saving.
 
-Sharing
-Review Settings > Export privacy and use Review keys in Configs. Under
-Distribution > Export bundle, check the desired rows and inspect the preview.
-Inspect the resulting ZIP before sharing. Private backups contain originals.
+Compare versions
+Choose ZIP vs active mods or ZIP vs ZIP (previous first, current second).
+Filter by status and check the mods you want. Save changelog includes
+checked changes even when hidden by a filter. Inspect it before sharing.
+
+Share a bundle
+1. Check Settings > Export privacy and resolve pending findings with
+   Configs > Review keys. Include shares a value. Exclude removes it.
+2. Open Distribution > Export bundle. Check the desired configs and
+   check the hidden selection count. Inspect the preview.
+3. Choose Export bundle ZIP. Inspect the ZIP before sharing.
+   Never share a private backup. It contains original, unfiltered values.
+
+Update a collection
+1. In Export bundle, choose Select from ZIP and pick the previous bundle.
+   Replace selects eligible matches. Add keeps your existing selections.
+   Check missing and blocked paths. Select renamed or new mods manually.
+2. Choose Review changes. Compare Previous ZIP, Current and Export.
+   Use previous or Exclude new setting changes only the outgoing ZIP.
+3. Choose Approve & next for each mod, then Done. Decisions last for this
+   session. Export the new ZIP and inspect it before distribution.
 
 Recovery and updates
-Restore only trusted ZIPs with the game closed. Close the app before updating.
-Extract the new version into a fresh folder. Preferences and automatic edit
-backups are stored under %LOCALAPPDATA%\Evermore\v2. Keep the old folder until
-you have checked the new build.
+Close Stardew Valley and SMAPI. Pause deployment. In Backups, use Restore ZIP
+only with a trusted archive. Keep the pre-restore backup and progress journal.
+Settings live in %LOCALAPPDATA%\Evermore. Automatic edit backups are in
+%LOCALAPPDATA%\Evermore\Backups. To update, close the app, extract the
+new ZIP into a fresh folder and verify it before removing the old app.
 
 Created by Latipun
 https://latipun.dev/

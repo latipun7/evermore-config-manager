@@ -1,19 +1,30 @@
-﻿# Project context
+# Working on Evermore Config Manager
 
-Start with [the session handoff](docs/handoff.md) for the latest verified build, known gaps and next steps. Update it when handing work to a future session.
+- Start with Git status, recent commits, current code and tests. Keep session
+  handoffs, personal notes, development logs and temporary reports outside
+  the repository. Preserve unrelated working-tree changes.
+- Read [Product, UI and UX](docs/product-ui-ux.md) before changing behavior.
+  It records design decisions and separates shipped features from future work.
+  Use [Architecture](docs/architecture.md) for boundaries and data flows.
+  Check implementation and tests before describing something as shipped.
+- Write code, comments, UI text, documentation and commit messages in English.
+  Update affected guides and design decisions in the same change. Keep the
+  release version in Directory.Build.props. Never publish or upload implicitly.
 
-Read [the product and UX decisions](docs/product-ux.md) before planning or changing application behavior. Use [the architecture notes](docs/architecture.md) for technical context and check current code for implementation status. Keep accepted product decisions up to date as the user revises them.
+## Regression testing
 
-## Regression testing and TDD
+For each feature or fix, start with a focused failing regression test. Verify
+the intended failure, implement the smallest useful change, then refactor
+with tests passing. Keep the test. Exercise production paths with disposable
+fixtures. For formatting and serialization, verify displayed text and decoded
+data. Never write to a player's Mods folder or use private configs as fixtures.
+Use synthetic data for screenshots.
 
-For every feature and bug fix, write a focused failing regression test first.
-Verify that it fails for the intended behavior, implement the smallest useful
-change, then refactor with tests passing. Keep the test in the repository.
-Exercise the real production path with disposable fixtures. Verify both the
-displayed text and the decoded data when formatting or serialization changes.
-Never write to a player's Mods folder or use private configs as test fixtures.
+Follow the [regression guide](tests/README.md). Run affected tests, the full
+smoke suite and the desktop build for code changes. Run navigation tests on
+an interactive Windows desktop for UI changes. Test packaging changes against
+the generated package. Report skipped checks and manual coverage gaps.
 
-Follow [the regression guide](tests/README.md). Run the affected tests, the
-full smoke suite and the desktop build. Run the navigation suite for UI changes
-on an interactive Windows desktop. Explicitly report any untested paths or
-manual checks, including the reason when automation is unavailable.
+For documentation-only changes, check links, examples, UI labels, referenced
+assets and `git diff --check`. A build is only needed if the change affects
+generated output or executable behavior.

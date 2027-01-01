@@ -11,7 +11,8 @@
     <RuntimeIdentifier>win-x64</RuntimeIdentifier>
     <PlatformTarget>x64</PlatformTarget>
     <ApplicationIcon>Assets/Evermore.ico</ApplicationIcon>
-    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <ReleaseFiles>$(MSBuildProjectDirectory)\obj\$(Configuration)\$(TargetFramework)\$(RuntimeIdentifier)\release-files</ReleaseFiles>
+    <ApplicationManifest>$(ReleaseFiles)\app.manifest</ApplicationManifest>
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="../../tests/DesktopReview.cs" Link="DesktopReview.cs" Condition="'$(Configuration)' == 'Debug'" />
@@ -21,6 +22,17 @@
     <ProjectReference Include="../Infrastructure/Infrastructure.csproj" />
     <PackageReference Include="Microsoft.WindowsAppSDK" Version="1.8.250907003" />
     <PackageReference Include="Microsoft.Windows.SDK.BuildTools" Version="10.0.28000.3231" />
+  </ItemGroup>
+  <Target Name="GenerateReleaseFiles" BeforeTargets="PrepareForBuild">
+    <PropertyGroup>
+      <ManifestText>$([System.IO.File]::ReadAllText('$(MSBuildProjectDirectory)\app.manifest').Replace('@VERSION@', '$(Version)'))</ManifestText>
+      <GuideText>$([System.IO.File]::ReadAllText('$(MSBuildProjectDirectory)\..\..\QUICKSTART.txt').Replace('Evermore Config Manager |', 'Evermore Config Manager $(Version) |'))</GuideText>
+    </PropertyGroup>
+    <WriteLinesToFile File="$(ApplicationManifest)" Lines="$(ManifestText)" Overwrite="true" WriteOnlyWhenDifferent="true" />
+    <WriteLinesToFile File="$(ReleaseFiles)\QUICKSTART.txt" Lines="$(GuideText)" Overwrite="true" WriteOnlyWhenDifferent="true" />
+  </Target>
+  <ItemGroup>
+    <Content Include="$(ReleaseFiles)\QUICKSTART.txt" Link="QUICKSTART.txt" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
   <!-- The unpackaged WinUI build emits these beside the EXE, outside the SDK publish list. -->
   <Target Name="PublishEvermoreXaml" AfterTargets="Publish">

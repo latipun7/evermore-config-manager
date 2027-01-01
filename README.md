@@ -1,124 +1,55 @@
-﻿# Evermore Config Manager 2.0
+# Evermore Config Manager
 
-This early WinUI 3 rewrite targets Windows x64 and .NET 10. The desktop
-app opens on Home and scans the active Mods folder. The command line
-supports read-only ZIP comparison and live Mods verification. The desktop
-app scans configs, reviews privacy findings and creates private backups
-and public bundles, compares settings and restores trusted ZIPs.
+Manage Stardew Valley mod settings on Windows. Edit a single config, compare
+two collection revisions or prepare a bundle without changing your own setup.
+Evermore works with any Stardew Valley Mods folder.
 
-Read the [product and UX decisions](docs/product-ux.md) before planning or changing workflows. See the [2.0 architecture and implementation plan](docs/architecture.md)
-and the [1.5.1 compatibility baseline](docs/legacy-1.5.1.md).
+![Home with the detected folder, scan counts and quick actions](docs/images/home.png)
 
-## Build and run
+[Installation](#installation) · [Edit](#browse-and-edit) · [Compare](#compare-configurations) · [Update a collection](#update-a-collection) · [Recovery](#restore-and-recovery) · [Development](#development)
 
-Use a Windows x64 machine with the .NET 10 SDK and access to NuGet.org
-for the first restore. Run these commands from the repository root.
+## Features
 
-```powershell
-dotnet restore Evermore.ConfigManager.slnx
-dotnet build Evermore.ConfigManager.slnx --no-restore
-dotnet run --project src/Desktop --no-build
-```
+- Browse configs by name, relative path or UniqueID.
+- Edit individual settings or the original JSON with a verified backup.
+- Compare ZIPs or check a ZIP against installed mods and save a Markdown changelog.
+- Review potential private values and export selected configs with exclusions.
+- Reuse a previous release as a reference and correct outgoing settings independently.
 
-The desktop app runs unpackaged and includes the Windows App SDK runtime.
-Open Settings to configure the Mods folder, appearance and export privacy.
+## Installation
 
-## Publish a portable Windows x64 build
+Use the portable **Windows x64** ZIP. The package includes the runtimes.
+You do not need a .NET SDK, account, companion mod or Evermore Collection.
 
-Run `.\Publish.ps1` in PowerShell from the repository root with the .NET 10 SDK
-installed. The script builds Release, includes the .NET and Windows App SDK
-runtimes, copies third-party notices and QUICKSTART.txt, checks the layout,
-then creates a ZIP and SHA-256 checksum in `dist\`. Existing ZIPs are kept.
-Each build uses a fresh staging folder under `src\Desktop\bin\Portable`.
-Set the release version in Directory.Build.props before publishing a new version.
+1. Extract the whole ZIP into a writable folder outside Stardew Valley's Mods
+   directory. Keep the executable, libraries and assets together.
+2. Run `Evermore.ConfigManager.exe`. Check **Home** for the active folder.
+3. Open **Settings → Choose Mods folder** for a custom deployment or **Use Steam**
+   to return to automatic detection. An existing manual folder takes priority.
+4. Before editing, close Stardew Valley and SMAPI and create a **Private backup**
+   under **Backups**. Store it outside the app directory.
 
-Extract the ZIP into a fresh folder outside Mods. Launch
-`Evermore.ConfigManager.exe` with the other files in place. Share the whole
-ZIP and checksum. Never package your Mods folder, preferences or backups.
-The script does not sign binaries, create an installer or upload releases.
-Check the extracted build on a clean Windows x64 machine before public release.
-See [the regression guide](tests/README.md) and [quick start](QUICKSTART.txt).
+To update, close the app and extract the new package into a fresh folder.
+Keep the old copy until you have verified the new one. The portable package
+includes a [quick start guide](QUICKSTART.txt).
 
-## Locate and verify Mods
+## Browse and edit
 
-At startup, the app checks Steam installation records, library folders
-and the Stardew Valley manifest (413150). In Settings, use **Choose Mods folder** for
-a custom deployment or **Use Steam** to return to automatic discovery.
-An existing manual selection wins. A missing selection falls back to Steam.
-The app reads the legacy folder preference until a v2 choice exists.
-Changes go only to `%LOCALAPPDATA%\Evermore\v2\mods-folder.txt`.
+Choose **Refresh** on Home after changing files externally. Select a mod in
+**Configs**. **Edit settings** opens a visual editor with undo for pending
+changes. **Edit original JSON** lets you work directly with the document.
+**Preview original JSON** and both editors can reveal private values.
 
-After a Debug build, run these examples from PowerShell. Replace the Mods
-path and ZIP names with your own. Use a fresh report path each time.
+![Configs showing a synthetic privacy finding and editing actions](docs/images/configs.png)
 
-```powershell
-$app = 'src/Desktop/bin/Debug/net10.0-windows10.0.22621.0/win-x64/Evermore.ConfigManager.exe'
-& $app --detect | Out-Host
-dotnet run --project src/Desktop --no-build -- --audit current.zip "D:\Games\Stardew Valley\Mods" live.md
-dotnet run --project src/Desktop --no-build -- --audit current.zip "D:\Games\Stardew Valley\Mods" history.md previous.zip
-```
+**Save config** validates a single JSON object with unique keys (16 MB maximum),
+backs up the original, writes UTF-8 and rescans. It cannot verify mod-specific
+constraints. **Discard** closes the draft without writing. If the file changed
+externally, preserve any edits you want before discarding and rescanning.
+Standard JSON can be reformatted. Relaxed JSON retains its original layout.
+Highlighting is limited to 150,000 displayed characters.
 
-Detection prints the Steam path, active path and discovered config count.
-An empty path means no match. Live audit uses the explicit directory.
-It stops at each manifest, skips dot folders, SMAPI directories and linked
-directories, and reads linked config files. No game files are changed.
-Missing paths may belong to optional mods. Unmanaged means absent from the
-current ZIP. A legacy candidate also appeared in the previous ZIP and
-may have been regenerated. Never delete a file based on that label alone.
-
-## Review configurations
-
-Choose **Refresh** on Home to read manifests and configuration files from the
-active folder. Search by name, relative path or UniqueID. **Preview original
-JSON** shows unfiltered local data, including excluded values. Avoid screen
-sharing while previewing. Review never edits deployed files.
-
-| Status | Meaning |
-| --- | --- |
-| Invalid | Unreadable or invalid document, missing ID or internal SMAPI ID |
-| Duplicate | Multiple entries share the same case-sensitive ID |
-| Sensitive | A potential credential or webhook requires a decision |
-| Review | Other findings include identifiers, paths and unfamiliar URLs |
-| Reviewed | Every finding has a decision for the current value |
-| Ready | No rule matched. Inspect the original before sharing. |
-
-Select a finding in **Configs** to review it, change a decision, reset it to
-Pending or edit the config. **Review keys** steps through all findings.
-Sensitive and custom inclusions require a second confirmation. Cancel
-discards all proposed decisions for the current config. Remember saves
-fingerprints and actions to `%LOCALAPPDATA%\Evermore\v2\rules.json`.
-Session only clears saved decisions for those keys and keeps the new choices
-until exit. The app reads legacy rules until the first v2 rules file exists.
-A changed value requires another decision if still flagged.
-**Settings > Manage review decisions** lists session and remembered decisions.
-Entries outside the current scan show a fingerprint prefix. Reset one or reset
-all across all Mods folders after confirmation. Reset leaves custom rules intact.
-
-The scan permits up to 10,000 configs, 16,000,000 bytes per file and
-128,000,000 bytes across manifests and configs combined. These limits apply
-to the desktop scanner independently of the ZIP verification limits.
-
-## Save a private backup or export a bundle
-
-Scan first. Select a row to inspect it and use its checkbox to include it
-in a bundle. **Select visible** and **Clear visible** affect only eligible
-rows matching the current search. Check the hidden selection count before
-exporting. Rescanning keeps eligible selections by relative path within
-the same Mods folder.
-
-| Action | Contents |
-| --- | --- |
-| Private backup | Every valid scanned config in its original bytes, including duplicates, pending findings and excluded values. Checkboxes and filters have no effect. Keep the ZIP private. |
-| Export bundle ZIP | Checked Ready and Reviewed configs only, formatted as UTF-8 JSON without comments or excluded properties. Explicitly included values remain visible. Inspect before sharing. |
-
-Confirm the action and choose a destination folder. Evermore uses a
-timestamped filename starting with `Evermore-Private` or `Evermore-Configs`.
-It keeps the original relative paths, checks the source configs and manifests
-against the scan before publishing the ZIP, and refuses to overwrite an
-existing file. If inputs change, rescan and review the selection again.
-Test bundles in a separate profile because missing keys may revert to defaults.
-
-## Compare a baseline and save a changelog
+## Compare configurations
 
 Choose **ZIP vs active mods** to rescan the active folder and compare eligible
 export data with a previous ZIP. This mode only lists active configurations.
@@ -134,12 +65,101 @@ show all rows. Select visible and Clear visible leave hidden selections intact.
 configs. Removed configs are available in ZIP vs ZIP. Use **Open file** or
 **Open folder** after saving a changelog, backup or bundle.
 
-Both sides mask flagged
-properties, including values approved for export. Changes between masked
+Both sides mask flagged properties, including values approved for export. Changes between masked
 values can disappear. Other values are visible, so inspect before sharing.
 Recompare after rescanning, changing folders or reviewing keys.
 
-## Restore or recover a deployment
+![Compare with previous and current setting values](docs/images/compare.png)
+
+## Back up or share configs
+
+| Action | What the ZIP contains |
+| --- | --- |
+| **Backups → Private backup** | Original bytes of all valid scanned configs, including duplicates and private values. Filters and checkboxes have no effect. Keep it private. |
+| **Distribution → Export bundle → Export bundle ZIP** | Checked eligible configs with exclusions and any export corrections applied. JSON is formatted as UTF-8 without comments. Explicitly included private values remain visible. |
+
+Resolve [privacy findings](#privacy-and-safety) first. Select a row to inspect
+its preview and check its box to include it. **Select visible** and **Clear
+visible** affect eligible matches only. Check the hidden selection count.
+A rescan retains eligible selections by relative path within the same folder.
+
+Confirm the action and choose a destination folder. Evermore uses a
+timestamped filename starting with `Evermore-Private` or `Evermore-Configs`.
+It keeps the original relative paths, checks the source configs and manifests
+against the scan before publishing the ZIP, and refuses to overwrite an
+existing file. If inputs change, rescan and review the selection again.
+Test bundles in a separate profile because missing keys may revert to defaults.
+
+## Update a collection
+
+For example, start revision 7 with the configs you distributed in revision 6.
+
+1. Choose **Distribution → Export bundle → Select from ZIP** and open the
+   revision 6 bundle. **Replace** selects all eligible matches, including
+   hidden ones. **Add** keeps existing selections. Inspect missing and blocked
+   paths. Matching ignores case and uses relative paths. Check renamed and new
+   mods manually.
+2. Choose **Review changes**. Search or filter the selected changes.
+   **Previous ZIP** shows the reference, **Current** shows sanitized local
+   settings and **Export** shows what the bundle will contain.
+3. Choose **Use previous** for a compatible scalar or **Exclude new setting**
+   to omit a new scalar. Removed keys stay removed. **Reset decisions** clears
+   this mod's corrections. These actions leave your local files untouched.
+4. Choose **Approve & next** or confirm **Approve remaining** for all pending
+   selections, including hidden ones. **Done** or Escape retains decisions for
+   this session. Changing references clears corrections. Recheck changed files
+   after rescanning.
+5. Save and inspect the new ZIP. For a changelog of the actual release,
+   compare the two finished bundles using **ZIP vs ZIP**.
+
+![Review changes with a corrected export value and unchanged local settings](docs/images/review-changes.png)
+
+Review is required by default for selected changes, new configs and unreadable
+reference entries. Approval of an unreadable reference accepts current settings.
+Turning off **Require review before export** does not override privacy blocks.
+
+## Privacy and safety
+
+| Status | Meaning |
+| --- | --- |
+| Invalid | Unreadable or invalid document, missing ID or internal SMAPI ID |
+| Duplicate | Multiple entries share the same case-sensitive ID |
+| Sensitive | A potential credential or webhook requires a decision |
+| Review | Other findings include identifiers, paths and unfamiliar URLs |
+| Reviewed | Every finding has a decision for the current value |
+| Ready | No rule matched. Inspect the original before sharing. |
+
+Select a finding in **Configs** to review it, change a decision, reset it to
+Pending or edit the config. **Review keys** steps through all findings.
+Sensitive and custom inclusions require a second confirmation. Cancel
+discards all proposed decisions for the current config. Remember saves
+fingerprints and actions to `%LOCALAPPDATA%\Evermore\rules.json`.
+Session only clears saved decisions for those keys and keeps the new choices
+until exit.
+A changed value requires another decision if still flagged.
+**Settings > Manage review decisions** lists session and remembered decisions.
+Entries outside the current scan show a fingerprint prefix. Reset one or reset
+all across all Mods folders after confirmation. Reset leaves custom rules intact.
+
+The scan permits up to 10,000 configs, 16,000,000 bytes per file and
+128,000,000 bytes across manifests and configs combined. These limits apply
+to the desktop scanner independently of the ZIP verification limits.
+
+Settings shows built-in checks and the current scan results by mod and property path.
+Pending findings block export of that config. Include shares the value, while
+Exclude omits the whole property. Custom matches remain hidden on both sides
+of comparisons. Reviews leave original files and private backups intact.
+
+Enter one key name or string fragment per line. Entries are trimmed. Keys match
+exactly and strings match anywhere, both ignoring case. A matching string in
+an array flags the array property. Review custom matches individually. Choose **Save rules and rescan** to apply changes. Rules are stored as
+plain text in `%LOCALAPPDATA%\Evermore\export-exclusions.json`. Use key names
+for secrets. Never paste credentials into the rules list.
+
+Scanning, comparing, backing up and exporting remain available during play.
+Close Stardew Valley and SMAPI before editing or restoring. Pause mod deployment.
+
+## Restore and recovery
 
 1. Close the game and pause deployment. Select the correct Mods folder.
    Choose **Restore ZIP** and open only a trusted configuration archive.
@@ -165,9 +185,34 @@ skips it. Recover that specific file manually from the corresponding entry
 in the verified backup, preserving any Vortex links. There is no automatic
 rollback of the whole deployment.
 
-## Compare configuration ZIPs
+## Local storage
 
-From the repository root after a Debug build, run the following in PowerShell.
+Settings live under `%LOCALAPPDATA%\Evermore`. The folder contains
+`mods-folder.txt`, `appearance.txt`, `rules.json`, `export-exclusions.json`
+and the **Backups** directory for automatic edit backups. Use **Backups →
+Restore ZIP** to recover an edit. On desktop startup the app moves settings
+and backups from the previous versioned folder. It preserves displaced root
+preferences as uniquely named `.bak` files. Keep this directory private.
+
+## Command-line reference
+
+From the repository root after a Debug build, run these PowerShell examples.
+Use fresh report names and replace sample paths with your own.
+
+```powershell
+$app = 'src/Desktop/bin/Debug/net10.0-windows10.0.22621.0/win-x64/Evermore.ConfigManager.exe'
+& $app --detect | Out-Host
+dotnet run --project src/Desktop --no-build -- --audit current.zip "D:\Games\Stardew Valley\Mods" live.md
+dotnet run --project src/Desktop --no-build -- --audit current.zip "D:\Games\Stardew Valley\Mods" history.md previous.zip
+```
+
+Detection prints the Steam path, active path and discovered config count.
+An empty path means no match. Live audit uses the explicit directory.
+It stops at each manifest, skips dot folders, SMAPI directories and linked
+directories, and reads linked config files. No game files are changed.
+Missing paths may belong to optional mods. Unmanaged means absent from the
+current ZIP. A legacy candidate also appeared in the previous ZIP and
+may have been regenerated. Never delete a file based on that label alone.
 
 ```powershell
 dotnet run --project src/Desktop --no-build -- --audit before.zip after.zip report.md
@@ -184,7 +229,20 @@ Duplicate paths, unsafe config paths and exceeded limits abort the audit.
 Each input allows 10,000 configs, 16,000,000 bytes per config and
 128,000,000 bytes total.
 
-## Run regression tests
+## Development
+
+### Build from source
+
+Use a Windows x64 machine with the .NET 10 SDK and access to NuGet.org
+for the first restore. Run these commands from the repository root.
+
+```powershell
+dotnet restore Evermore.ConfigManager.slnx
+dotnet build Evermore.ConfigManager.slnx --no-restore
+dotnet run --project src/Desktop --no-build
+```
+
+### Test
 
 Run the following without launching WinUI or restoring desktop dependencies.
 
@@ -202,33 +260,37 @@ To include the desktop executable after a Debug build, run
 dotnet run --project tests/Smoke -- --desktop src/Desktop/bin/Debug/net10.0-windows10.0.22621.0/win-x64/Evermore.ConfigManager.exe
 ```
 
-## Edit a single configuration
+### Publish a portable build
 
-In Configs, select a mod row and choose **Edit original JSON**. The editor
-shows original private values, including fields excluded from exports.
-Close Stardew Valley and SMAPI before editing. Save validates a single
-JSON object with unique keys (16 MB maximum) and writes UTF-8. Validation
-does not check mod-specific settings. Discard closes the draft without saving.
+Run `.\Publish.ps1` in PowerShell from the repository root with the .NET 10 SDK
+installed. The script builds Release, includes the .NET and Windows App SDK
+runtimes, copies third-party notices and QUICKSTART.txt, checks the layout,
+then creates a ZIP and SHA-256 checksum in `dist\`. Existing ZIPs are kept.
+Each build uses a fresh staging folder under `src\Desktop\bin\Portable`.
+Set the release version in Directory.Build.props before publishing a new version.
 
-Each save verifies a private ZIP in %LOCALAPPDATA%\Evermore\v2\Backups
-before writing, then rescans. Keep backups private. If the file changed
-externally, copy any edits you need to keep before discarding and rescanning.
-Use Backups > Restore ZIP with the corresponding backup to recover the original.
+Extract the ZIP into a fresh folder outside Mods. Launch
+`Evermore.ConfigManager.exe` with the other files in place. Share the whole
+ZIP and checksum. Never package your Mods folder, preferences or backups.
+The script does not sign binaries, create an installer or upload releases.
+Check the extracted build on a clean Windows x64 machine before public release.
+See [the regression guide](tests/README.md) and [quick start](QUICKSTART.txt).
 
-## Export privacy
+Use a three-part release version. The build generates the application
+manifest and versioned quick start guide. Publishing verifies both against
+the executable and creates local artifacts only.
 
-Settings shows built-in checks and the current scan results by mod and property path.
-Pending findings block export of that config. Include shares the value, while
-Exclude omits the whole property. Custom matches remain hidden on both sides
-of comparisons. Reviews leave original files and private backups intact.
+### Contribute
 
-Enter one key name or string fragment per line. Entries are trimmed. Keys match
-exactly and strings match anywhere, both ignoring case. A matching string in
-an array flags the array property. Existing rules now require review instead
-of automatically excluding matches. Choose **Save rules and rescan** to apply changes. Rules are stored as
-plain text in `%LOCALAPPDATA%\Evermore\v2\export-exclusions.json`. Use key names
-for secrets. Never paste credentials into the rules list.
+Read [AGENTS.md](AGENTS.md), [Product, UI and UX](docs/product-ui-ux.md)
+and [Architecture](docs/architecture.md). Include a focused regression test
+for behavioral changes. Use disposable data for tests and screenshots.
+All four screenshots above use synthetic mods.
 
-Preview and Edit show original private data. Standard JSON is indented for display.
-Editing and saving can reformat the file. Relaxed JSON keeps its original formatting.
-Highlighting is limited to 150,000 displayed characters.
+## Credits and support
+
+Created by [Latipun](https://latipun.dev/) for the
+[Evermore Collection](https://www.nexusmods.com/games/stardewvalley/collections/rs5pvt).
+Check the [Nexus Mods profile](https://www.nexusmods.com/profile/Latipun)
+for updates and contact. Include the version and steps to reproduce when
+reporting issues. Remove personal paths, credentials and private configs.

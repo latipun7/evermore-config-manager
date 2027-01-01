@@ -1,4 +1,4 @@
-﻿# Creates a local, unsigned Windows x64 ZIP. No upload or installation.
+# Creates a local, unsigned Windows x64 ZIP. No upload or installation.
 $ErrorActionPreference = 'Stop'
 Push-Location $PSScriptRoot
 try {
@@ -13,7 +13,6 @@ try {
     $stage = Join-Path $PSScriptRoot ("src\Desktop\bin\Portable\" + [guid]::NewGuid().ToString('N'))
     dotnet publish $project -c Release -r win-x64 --self-contained true -p:DebugType=None -p:DebugSymbols=false -o $stage
     if ($LASTEXITCODE -ne 0) { throw 'Release publish failed.' }
-    Copy-Item -LiteralPath QUICKSTART.txt -Destination $stage
     $notices = New-Item -ItemType Directory -Path (Join-Path $stage 'Notices')
     $assets = Get-Content src/Desktop/obj/project.assets.json -Raw | ConvertFrom-Json
     $runtime = Get-Content (Join-Path $stage 'Evermore.ConfigManager.runtimeconfig.json') -Raw | ConvertFrom-Json
