@@ -55,7 +55,8 @@ public sealed partial class MainWindow
     private void UpdateGame()
     {
         var running = RestorePlan.GameRunning();
-        SettingsEditorButton.IsEnabled = EditButton.IsEnabled = !running && PreviewButton.IsEnabled && CurrentConfig?.Status != Core.ConfigStatus.Duplicate;
+        EditFindingButton.IsEnabled = SettingsEditorButton.IsEnabled = EditButton.IsEnabled =
+            !running && PreviewButton.IsEnabled && CurrentConfig?.Status != Core.ConfigStatus.Duplicate;
         if (editor != null && editDialog != null)
         {
             editor.IsEnabled = !running && !savingEdit;

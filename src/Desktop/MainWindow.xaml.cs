@@ -110,9 +110,9 @@ public sealed partial class MainWindow : Window
         ResetFilters();
         comparison = [];
         UpdateDiff();
-        var results = items.SelectMany(item => item.ExcludedPaths.Select(path => $"{item.Name} · {path} — Excluded by rule")
-            .Concat(item.Findings.Select(f => $"{item.Name} · {f.Path} — {f.Reason} · {f.Decision}"))).ToArray();
-        PrivacySummary.Text = $"Scan results · {results.Length} findings and exclusions";
+        var results = items.SelectMany(item => item.Findings.Select(f =>
+            $"{item.Name} · {f.Path} — {f.Reason} · {DecisionLabel(f)}")).ToArray();
+        PrivacySummary.Text = $"Scan results · {results.Length} privacy findings";
         PrivacyResults.ItemsSource = results;
 
         CompareButton.IsEnabled = items.Any(i => i.Eligible);
@@ -155,7 +155,8 @@ public sealed partial class MainWindow : Window
         ModIdentity.Text = mod == null ? "" : $"{mod.Id}\n{mod.Path}";
         ModPrivacy.Text = mod == null
             ? "Select a mod to inspect its settings and privacy findings."
-            : $"{mod.Status} · {mod.Findings.Length} privacy findings";
+            : $"{mod.Status} · {mod.Findings.Length} privacy findings · {mod.Findings.Count(f => f.Decision == Decision.Pending)} pending";
+        ShowFindings(mod);
         UpdateDiff();
         UpdateBundlePreview();
         ExportScroll.ChangeView(null, 0, null, true);
@@ -182,6 +183,8 @@ public sealed partial class MainWindow : Window
     private async Task ScanAsync()
     {
         if (active is not { } root) return;
+        var selectedPath = ReferenceEquals(Nav.SelectedItem, ConfigLink) ? CurrentConfig?.Path : null;
+        var findingPath = SelectedFinding?.Path;
         Workspace.IsEnabled = false;
         ScanButton.IsEnabled = ReviewButton.IsEnabled = false;
         TotalCount.Text = EligibleCount.Text = BlockedCount.Text = "—";
@@ -205,6 +208,11 @@ public sealed partial class MainWindow : Window
         finally
         {
             BindScan();
+            if (selectedPath != null && ReferenceEquals(Nav.SelectedItem, ConfigLink))
+            {
+                Configs.SelectedItem = Configs.Items.OfType<BundleRow>().FirstOrDefault(row => row.Path == selectedPath);
+                if (findingPath != null && FindingChoice.Items.Contains(findingPath)) FindingChoice.SelectedItem = findingPath;
+            }
             ScanButton.IsEnabled = Workspace.IsEnabled = true;
         }
     }
@@ -222,19 +230,23 @@ public sealed partial class MainWindow : Window
 
     private async void Review(object sender, RoutedEventArgs args)
     {
-        if (CurrentConfig is not ModConfig item) return;
+        if (CurrentConfig is { } item) await ReviewFindings(item, item.Findings);
+    }
+
+    private async Task ReviewFindings(ModConfig item, IEnumerable<Finding> findings)
+    {
         var edits = new Dictionary<string, Decision>();
         var confirmed = false;
-        foreach (var finding in item.Findings)
+        foreach (var finding in findings)
         {
             var choice = await Ask("Review key",
                 $"{item.Name}\n{finding.Path}\n{finding.Reason}\nCurrent: {finding.Decision}\n\nExclude removes this key from public exports.",
                 "Exclude", "Include");
             if (choice == ContentDialogResult.None) return;
             var decision = choice == ContentDialogResult.Primary ? Decision.Exclude : Decision.Include;
-            if (decision == Decision.Include && finding.Sensitive)
+            if (decision == Decision.Include && finding.RequiresConfirmation)
             {
-                if (await Ask("Sensitive key", "Including this value could expose a credential. Continue?",
+                if (await Ask("Include private data?", $"Public exports will contain the original value of {finding.Path}. This may expose personal data or credentials.",
                     "Include anyway", "") != ContentDialogResult.Primary) return;
                 confirmed = true;
             }
@@ -343,7 +355,7 @@ public sealed partial class MainWindow : Window
         }
         catch (Exception ex) when (ArchiveError(ex))
         {
-            RuleStatus.Text = "Could not load saved exclusions. Check export-exclusions.json before replacing it.";
+            RuleStatus.Text = "Could not load privacy rules. Check export-exclusions.json before replacing it.";
         }
     }
 
@@ -354,7 +366,7 @@ public sealed partial class MainWindow : Window
         try
         {
             new ExportRules(Lines(PrivateKeys.Text), Lines(PrivateValues.Text)).Save(RulePath);
-            RuleStatus.Text = "Export exclusions saved.";
+            RuleStatus.Text = "Privacy rules saved.";
             await ScanAsync();
         }
         catch (Exception ex) when (ArchiveError(ex))

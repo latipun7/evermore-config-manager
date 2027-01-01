@@ -89,16 +89,71 @@ internal static class PrivacyTests
             var exclusionsPath = Path.Combine(settings, "custom.json");
             new ExportRules(["ApiKey"], ["private farm"]).Save(exclusionsPath);
             var exclusions = ExportRules.Load(exclusionsPath).Compile();
-            Add("Custom", "custom", "{nested:{apikey:'test'}, farms:['private farm'],publicName:'Private Farm'}");
-            var custom = ModScanner.Scan(root, store.Current(), exclusions: exclusions).Single(i => i.Id == "custom");
-            var filtered = Encoding.UTF8.GetString(custom.BundleBytes());
-            Check(custom.Eligible && custom.ExcludedPaths.Count == 2 && !filtered.Contains("test")
-                && !filtered.Contains("private farm") && filtered.Contains("Private Farm")
-                && Encoding.UTF8.GetString(custom.OriginalBytes()).Contains("private farm"), "Custom export exclusions");
+            Add("Custom", "custom", "{nested:{apikey:'test'}, farms:[['private farm']],publicName:'Hi PRIVATE Farm!',keep:true}");
+            ModConfig Custom() => ModScanner.Scan(root, store.Current(), exclusions: exclusions).Single(i => i.Id == "custom");
+            var custom = Custom();
+            Check(!custom.Eligible && custom.Findings.Length == 3 &&
+                custom.Findings.Count(f => f.Reason.Contains("Custom private value")) == 2 &&
+                custom.Findings.Any(f => f.Reason.Contains("Custom private key") && f.Sensitive),
+                "Custom keys and case-insensitive substrings must block export until reviewed");
+            Blocked(() => custom.BundleBytes());
+            var export = Path.Combine(temp.FullName, "bundle.zip");
+            Blocked(() => ConfigArchive.Export(root, export, [custom]));
+            Check(!File.Exists(export), "Pending custom findings must not produce an archive");
+            var greeting = custom.Findings.Single(f => f.Path == "publicName");
+            var one = new Dictionary<string, Decision> { [greeting.Fingerprint] = Decision.Include };
+            Blocked(() => store.Apply(custom, one, true));
+            store.Apply(custom, one, true, confirmedSensitive: true);
+            Check(!Custom().Eligible && Custom().Findings.Single(f => f.Path == "publicName").Decision == Decision.Include,
+                "Review one finding while keeping the rest pending");
+            var choices = custom.Findings.ToDictionary(f => f.Fingerprint, _ => Decision.Exclude);
+            store.Apply(custom, choices, true);
+            custom = Custom();
+            using var filtered = JsonDocument.Parse(custom.BundleBytes());
+            Check(filtered.RootElement.GetProperty("keep").GetBoolean() &&
+                filtered.RootElement.EnumerateObject().Count() == 2 &&
+                Encoding.UTF8.GetString(custom.OriginalBytes()).Contains("private farm"), "Reviewed custom exclusions");
             var previous = new Snapshot();
-            previous.Add(custom.Path, "{nested:{ApiKey:'old'}, farms:['private farm'],publicName:'Private Farm'}"u8.ToArray());
+            previous.Add(custom.Path, "{nested:{ApiKey:'old'}, farms:['private farm'],publicName:'Private Farm',keep:true}"u8.ToArray());
             Check(Changelog.Compare([custom], previous).Single().Settings.Count == 0,
                 "Custom exclusions protect both sides of comparisons");
+            store.Apply(custom, one, false, confirmedSensitive: true);
+            using var included = JsonDocument.Parse(Custom().BundleBytes());
+            Check(included.RootElement.GetProperty("publicName").GetString() == "Hi PRIVATE Farm!" &&
+                Changelog.Compare([Custom()], previous).Single().Settings.Count == 0,
+                "Explicit Include keeps the value in the bundle but hides it in comparisons");
+            ConfigArchive.Export(root, export, [Custom()]);
+            using (var zip = System.IO.Compression.ZipFile.OpenRead(export))
+            using (var stream = zip.GetEntry(custom.Path)!.Open())
+            using (var document = JsonDocument.Parse(stream))
+            {
+                var result = document.RootElement;
+                Check(result.GetProperty("publicName").GetString() == "Hi PRIVATE Farm!" &&
+                    !result.TryGetProperty("farms", out _) && !result.GetProperty("nested").TryGetProperty("apikey", out _),
+                    "Only explicitly included matches reach the ZIP");
+            }
+            Check(Changelog.CompareArchives(previous, new ZipSnapshotSource().Read(export), exclusions)
+                .Single().Settings.Count == 0, "ZIP comparisons hide custom substrings on both sides");
+            Check(store.IsSessionOnly(greeting.Fingerprint) && !new ReviewStore(settings).Current().ContainsKey(greeting.Fingerprint),
+                "Show session-only choices separately");
+            store.Reset(greeting.Fingerprint);
+            Check(!Custom().Eligible && Custom().Findings.Count(f => f.Decision == Decision.Pending) == 1,
+                "Reset a single decision");
+            store.ResetAll();
+            Check(store.Current().Count == 0 && new ReviewStore(settings).Current().Count == 0,
+                "Reset all remembered and session choices");
+            Add("Custom", "custom", "{publicName:'Welcome, Private Farm!'}");
+            Check(Custom().Status == ConfigStatus.Review, "Custom string alone blocks export");
+            var beforeEdit = Custom();
+            store.Apply(beforeEdit, beforeEdit.Findings.ToDictionary(f => f.Fingerprint, _ => Decision.Exclude), true);
+            Add("Custom", "custom", "{publicName:'Hello Private farm!'}");
+            Check(!Custom().Eligible, "Changed custom match needs fresh review");
+            Add("Custom", "custom", "{publicName:'Hello Farmer!'}");
+            Check(Custom().Status == ConfigStatus.Ready, "Editing away the match clears the block");
+            Add("Custom", "custom", "{Username:'Hello Private Farm!'}");
+            var builtIn = ModScanner.Scan(root, store.Current()).Single(i => i.Id == "custom");
+            store.Apply(builtIn, builtIn.Findings.ToDictionary(f => f.Fingerprint, _ => Decision.Include), true);
+            Check(!Custom().Eligible, "Built-in approval cannot bypass a newly matching custom rule");
             Console.WriteLine("Mod scanner, privacy review, exclusions and legacy decisions passed.");
         }
         finally { temp.Delete(recursive: true); }

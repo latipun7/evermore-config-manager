@@ -82,13 +82,17 @@ sharing while previewing. Review never edits deployed files.
 | Reviewed | Every finding has a decision for the current value |
 | Ready | No rule matched. Inspect the original before sharing. |
 
-Use **Review keys** to include or exclude each flagged property from future
-public bundles. Sensitive inclusion requires a second confirmation. Cancel
+Select a finding in **Configs** to review it, change a decision, reset it to
+Pending or edit the config. **Review keys** steps through all findings.
+Sensitive and custom inclusions require a second confirmation. Cancel
 discards all proposed decisions for the current config. Remember saves
 fingerprints and actions to `%LOCALAPPDATA%\Evermore\v2\rules.json`.
 Session only clears saved decisions for those keys and keeps the new choices
 until exit. The app reads legacy rules until the first v2 rules file exists.
 A changed value requires another decision if still flagged.
+**Settings > Manage review decisions** lists session and remembered decisions.
+Entries outside the current scan show a fingerprint prefix. Reset one or reset
+all across all Mods folders after confirmation. Reset leaves custom rules intact.
 
 The scan permits up to 10,000 configs, 16,000,000 bytes per file and
 128,000,000 bytes across manifests and configs combined. These limits apply
@@ -214,13 +218,14 @@ Use Backups > Restore ZIP with the corresponding backup to recover the original.
 ## Export privacy
 
 Settings shows built-in checks and the current scan results by mod and property path.
-Pending findings block the entire config until reviewed. Custom rules remove matched
-properties from public bundles and both sides of comparisons, even if previously
-included. Original files and private backups retain all values.
+Pending findings block export of that config. Include shares the value, while
+Exclude omits the whole property. Custom matches remain hidden on both sides
+of comparisons. Reviews leave original files and private backups intact.
 
-Enter one key name (case insensitive) or string value (case sensitive) per line.
-Entries are trimmed. Matching is exact. A matching array element excludes the array
-property. Choose **Save rules and rescan** to apply changes. Rules are stored as
+Enter one key name or string fragment per line. Entries are trimmed. Keys match
+exactly and strings match anywhere, both ignoring case. A matching string in
+an array flags the array property. Existing rules now require review instead
+of automatically excluding matches. Choose **Save rules and rescan** to apply changes. Rules are stored as
 plain text in `%LOCALAPPDATA%\Evermore\v2\export-exclusions.json`. Use key names
 for secrets. Never paste credentials into the rules list.
 

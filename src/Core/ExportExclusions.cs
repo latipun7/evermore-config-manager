@@ -11,24 +11,31 @@ public sealed class ExportExclusions
     public ExportExclusions(IEnumerable<string> names, IEnumerable<string> strings)
     {
         keys = new(names, StringComparer.OrdinalIgnoreCase);
-        values = new(strings, StringComparer.Ordinal);
+        values = new(strings, StringComparer.OrdinalIgnoreCase);
         if (keys.Count + values.Count > 500 || keys.Concat(values).Any(s => string.IsNullOrWhiteSpace(s) || s.Length > 512))
             throw new InvalidDataException("Use at most 500 rules and 512 characters per rule.");
     }
 
-    internal IReadOnlyList<string> Remove(JObject document)
+    internal string? Match(JProperty property)
     {
-        if (keys.Count + values.Count == 0) return [];
-        bool Matches(JToken value) => value.Type == JTokenType.String && values.Contains(value.Value<string>()!);
-        var removed = new List<string>();
-        foreach (var property in document.Descendants().OfType<JProperty>().ToArray())
+        bool Matches(JToken token) => token is JArray array ? array.Any(Matches) :
+            token.Type == JTokenType.String && values.Any(rule =>
+                token.Value<string>()!.Contains(rule, StringComparison.OrdinalIgnoreCase));
+        var key = keys.Contains(property.Name);
+        var value = values.Count > 0 && Matches(property.Value);
+        return (key, value) switch
         {
-            if (!keys.Contains(property.Name) && !Matches(property.Value) &&
-                !(property.Value is JArray array && array.Descendants().Any(t =>
-                    t.Parent is JArray && Matches(t)))) continue;
-            removed.Add(property.Path);
+            (true, true) => "Custom private key + Custom private value",
+            (true, false) => "Custom private key",
+            (false, true) => "Custom private value",
+            _ => null
+        };
+    }
+
+    internal void Remove(JObject document)
+    {
+        if (keys.Count + values.Count == 0) return;
+        foreach (var property in document.Descendants().OfType<JProperty>().Where(p => Match(p) != null).ToArray())
             property.Remove();
-        }
-        return removed;
     }
 }

@@ -2,6 +2,13 @@
 
 ## Current state
 
+Custom keys and case-insensitive string fragments now block public export
+until reviewed. Configs exposes individual decisions and Settings manages
+remembered and session decisions. Debug build, full smoke, desktop CLI and
+navigation including opening and closing the manager passed. Review changes,
+reset and ZIP contents were checked with disposable fixtures. Exercise the
+per-finding buttons and confirmation dialogs manually before packaging.
+
 Smoke now reports managed test failures to stderr with the stack trace and
 exits with code 1. Verified with a missing desktop executable and a passing suite.
 

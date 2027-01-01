@@ -9,7 +9,11 @@ namespace Evermore.ConfigManager.Core;
 
 public enum ConfigStatus { Invalid, Duplicate, Sensitive, Review, Reviewed, Ready }
 public enum Decision { Pending, Include, Exclude }
-public sealed record Finding(string Path, string Reason, bool Sensitive, string Fingerprint, Decision Decision);
+public sealed record Finding(string Path, string Reason, bool Sensitive, string Fingerprint, Decision Decision,
+    bool Custom = false)
+{
+    public bool RequiresConfirmation => Sensitive || Custom;
+}
 
 public sealed class ModConfig
 {
@@ -24,7 +28,6 @@ public sealed class ModConfig
     private readonly byte[] manifestHash;
     private readonly JObject? sanitized;
     internal ExportExclusions Exclusions { get; }
-    public IReadOnlyList<string> ExcludedPaths { get; } = [];
 
     public ModConfig(string root, string path, byte[] manifest, byte[] bytes,
         IReadOnlyDictionary<string, Decision> rules, ExportExclusions? exclusions = null)
@@ -42,8 +45,7 @@ public sealed class ModConfig
         sanitized = Snapshot.Parse(bytes);
         if (sanitized is null) return;
         original = bytes.ToArray();
-        ExcludedPaths = Exclusions.Remove(sanitized);
-        Findings = Privacy.Review(sanitized, $"{root}|{Id}|{path}", rules);
+        Findings = Privacy.Review(sanitized, $"{root}|{Id}|{path}", rules, custom: Exclusions);
         Status = Findings.Any(f => f.Sensitive && f.Decision == Decision.Pending) ? ConfigStatus.Sensitive :
             Findings.Any(f => f.Decision == Decision.Pending) ? ConfigStatus.Review :
             Findings.IsEmpty ? ConfigStatus.Ready : ConfigStatus.Reviewed;
@@ -88,16 +90,17 @@ internal static class Privacy
     }
 
     public static ImmutableArray<Finding> Review(JObject document, string context,
-        IReadOnlyDictionary<string, Decision> rules, bool mask = false)
+        IReadOnlyDictionary<string, Decision> rules, bool mask = false, ExportExclusions? custom = null)
     {
         var findings = ImmutableArray.CreateBuilder<Finding>();
         var excluded = new List<JProperty>();
         foreach (var property in document.Descendants().OfType<JProperty>())
         {
             var value = property.Value;
-            if (value.Type is JTokenType.Null or JTokenType.Boolean ||
-                value is JValue && string.IsNullOrWhiteSpace(value.ToString())) continue;
-            var reason = Reason(property.Name, value is JValue ? value.ToString() : "");
+            var matchRule = custom?.Match(property);
+            var skipBuiltIn = value.Type is JTokenType.Null or JTokenType.Boolean ||
+                value is JValue && string.IsNullOrWhiteSpace(value.ToString());
+            var reason = skipBuiltIn ? null : Reason(property.Name, value is JValue ? value.ToString() : "");
             if (reason == null && value is JArray array)
             {
                 foreach (var element in array.Children<JValue>())
@@ -107,12 +110,16 @@ internal static class Privacy
                     if (match == Sensitive) { reason = Sensitive; break; }
                 }
             }
+            var sensitive = reason == Sensitive;
+            if (matchRule != null) reason = reason == null ? matchRule : $"{matchRule} · {reason}";
             if (reason == null) continue;
-            var payload = JsonConvert.SerializeObject(new[] { context, property.Path, value.ToString(Formatting.None) });
+            // Preserve legacy built-in fingerprints without inheriting approval for a new custom match.
+            var scope = matchRule == null ? context : $"{context}|{matchRule}";
+            var payload = JsonConvert.SerializeObject(new[] { scope, property.Path, value.ToString(Formatting.None) });
             var key = Convert.ToBase64String(SHA256.HashData(Encoding.UTF8.GetBytes(payload)));
             var decision = rules.GetValueOrDefault(key);
             if (decision is not (Decision.Include or Decision.Exclude)) decision = Decision.Pending;
-            findings.Add(new(property.Path, reason, reason == Sensitive, key, decision));
+            findings.Add(new(property.Path, reason, sensitive, key, decision, matchRule != null));
             if (mask || decision == Decision.Exclude) excluded.Add(property);
         }
         foreach (var property in excluded)

@@ -44,6 +44,20 @@ public static class ModScanner
 public sealed class ReviewStore(string settingsRoot)
 {
     private readonly Dictionary<string, Decision> session = new();
+    public bool IsSessionOnly(string key) => session.ContainsKey(key);
+    public void Reset(string key)
+    {
+        var saved = Load();
+        if (saved.Remove(key)) Save(saved);
+        session.Remove(key);
+    }
+
+    public void ResetAll()
+    {
+        // Keep an empty v2 file so legacy decisions cannot reappear.
+        Save(new());
+        session.Clear();
+    }
     private string FilePath => Path.Combine(settingsRoot, "v2", "rules.json");
 
     private Dictionary<string, Decision> Load()
@@ -76,12 +90,12 @@ public sealed class ReviewStore(string settingsRoot)
     public void Apply(ModConfig item, IReadOnlyDictionary<string, Decision> edits, bool remember,
         bool confirmedSensitive = false)
     {
-        if (item.Status is ConfigStatus.Duplicate or ConfigStatus.Invalid || item.Findings.IsEmpty ||
-            edits.Count != item.Findings.Length || item.Findings.Any(f =>
-                !edits.TryGetValue(f.Fingerprint, out var action) ||
-                action is not (Decision.Include or Decision.Exclude) ||
-                (f.Sensitive && action == Decision.Include && !confirmedSensitive)))
-            throw new InvalidOperationException("Review all findings and confirm sensitive inclusions.");
+        var findings = item.Findings.ToDictionary(f => f.Fingerprint);
+        if (item.Status is ConfigStatus.Duplicate or ConfigStatus.Invalid || edits.Count == 0 ||
+            edits.Any(edit => !findings.TryGetValue(edit.Key, out var finding) ||
+                edit.Value is not (Decision.Include or Decision.Exclude) ||
+                (finding.RequiresConfirmation && edit.Value == Decision.Include && !confirmedSensitive)))
+            throw new InvalidOperationException("Review a valid finding and confirm private inclusions.");
 
         var saved = Load();
         var changed = false;
@@ -90,18 +104,24 @@ public sealed class ReviewStore(string settingsRoot)
             if (remember) { saved[key] = value; changed = true; }
             else changed |= saved.Remove(key);
         }
-        if (changed)
+        if (changed) Save(saved);
+        foreach (var pair in edits)
         {
-            Directory.CreateDirectory(Path.GetDirectoryName(FilePath)!);
-            var temp = FilePath + "." + Guid.NewGuid().ToString("N");
-            try
-            {
-                File.WriteAllBytes(temp, JsonSerializer.SerializeToUtf8Bytes(
-                    saved.ToDictionary(pair => pair.Key, pair => pair.Value.ToString())));
-                File.Move(temp, FilePath, overwrite: true);
-            }
-            finally { File.Delete(temp); }
+            if (remember) session.Remove(pair.Key);
+            else session[pair.Key] = pair.Value;
         }
-        foreach (var pair in edits) session[pair.Key] = pair.Value;
+    }
+
+    private void Save(Dictionary<string, Decision> saved)
+    {
+        Directory.CreateDirectory(Path.GetDirectoryName(FilePath)!);
+        var temp = FilePath + "." + Guid.NewGuid().ToString("N");
+        try
+        {
+            File.WriteAllBytes(temp, JsonSerializer.SerializeToUtf8Bytes(
+                saved.ToDictionary(pair => pair.Key, pair => pair.Value.ToString())));
+            File.Move(temp, FilePath, overwrite: true);
+        }
+        finally { File.Delete(temp); }
     }
 }

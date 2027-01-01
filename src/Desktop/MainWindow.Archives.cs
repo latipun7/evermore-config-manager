@@ -63,7 +63,7 @@ public sealed partial class MainWindow
     {
         if (ExportDetails.Visibility != Visibility.Visible) return;
         var selected = selection.Selected.ToArray();
-        int exclusions = selected.Sum(m => m.ExcludedPaths.Count + m.Findings.Count(f => f.Decision == Decision.Exclude));
+        int exclusions = selected.Sum(m => m.Findings.Count(f => f.Decision == Decision.Exclude));
         BundleSummary.Text = $"{selected.Length} configs selected · {exclusions} excluded keys";
         var row = Configs.SelectedItem as BundleRow;
         var mod = row?.Config;
@@ -86,13 +86,12 @@ public sealed partial class MainWindow
             ConfigStatus.Sensitive or ConfigStatus.Review => "Blocked · Review pending keys in Configs.",
             _ => included ? "Included in this bundle" : "Eligible · Not selected"
         };
-        var paths = mod.ExcludedPaths.Select(p => $"Excluded by rule · {p}")
-            .Concat(mod.Findings.Select(f => $"{f.Decision switch
+        var paths = mod.Findings.Select(f => $"{f.Decision switch
             {
                 Decision.Include => "Allowed by review",
                 Decision.Exclude => "Excluded by review",
                 _ => "Pending review"
-            }} · {f.Path}"));
+            }} · {f.Path} · {f.Reason}");
         ExportPrivacy.Text = string.Join("\n", paths.DefaultIfEmpty("No privacy findings. Check the file before sharing."));
     }
 

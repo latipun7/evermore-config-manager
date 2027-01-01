@@ -77,8 +77,14 @@ For appearance changes, launch in System, switch Windows between light and dark,
 
 Keep Settings focused on the Mods location, appearance and export privacy. Show
 built-in detection categories, actual findings and exclusions without exposing
-raw values. Custom key and string exclusions take precedence over remembered
-inclusions. Apply them to comparison baselines as well as public bundles. Keep
+raw values. Custom private keys match exact names and private strings match
+substrings, both case-insensitively. Identify the finding source explicitly.
+Block public export of the affected config until reviewed. Allow Include with
+risk confirmation, Exclude to omit the property, or editing and rescanning.
+Show the source, decision and persistence per finding in Configs. Support
+reviewing, changing, resetting and editing individual findings. Settings
+lists remembered and session decisions with confirmed individual and global
+reset actions. Keep custom matches hidden on both sides of comparisons. Keep
 private backups complete. The prototype file picker has no role in Settings.
 
 Use a shared monospace, syntax-highlighted view for original JSON preview and

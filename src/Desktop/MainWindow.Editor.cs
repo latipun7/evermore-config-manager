@@ -14,15 +14,21 @@ public sealed partial class MainWindow
         using var reader = new StreamReader(new MemoryStream(item.OriginalBytes()));
         var original = reader.ReadToEnd();
         SettingsDraft? draft = null;
-        if (ReferenceEquals(sender, SettingsEditorButton))
+        var focus = ReferenceEquals(sender, EditFindingButton) ? SelectedFinding?.Path.Replace(".", " › ") : null;
+        if (ReferenceEquals(sender, SettingsEditorButton) || focus != null)
         {
             try { draft = new SettingsDraft(original); }
             catch (Exception ex) when (ex is System.Text.Json.JsonException or NotSupportedException or InvalidOperationException)
             {
-                EditStatus.Text = "Use Edit original JSON for nonstandard JSON or more than 250 fields.";
-                return;
+                if (focus == null)
+                {
+                    EditStatus.Text = "Use Edit original JSON for nonstandard JSON or more than 250 fields.";
+                    return;
+                }
             }
-            if (draft.Fields.Count == 0)
+            if (focus != null && draft != null && !draft.Fields.Any(field => MatchesFinding(field, focus)))
+                draft = null;
+            if (draft?.Fields.Count == 0)
             {
                 EditStatus.Text = "No editable values found. Use Edit original JSON to add settings.";
                 return;
@@ -30,7 +36,7 @@ public sealed partial class MainWindow
         }
         var input = draft == null ? JsonView(original, false) : null;
         var initial = input == null ? null : ReadJson(input);
-        Control surface = draft == null ? input! : BuildForm(draft, item.Name);
+        Control surface = draft == null ? input! : BuildForm(draft, item.Name, focus);
         var message = new TextBlock
         {
             Text = "Contains original private values. Saving writes UTF-8 after verifying a private backup.",
@@ -104,14 +110,18 @@ public sealed partial class MainWindow
         }
     }
 
-    private static ScrollViewer BuildForm(SettingsDraft draft, string name)
+    private static bool MatchesFinding(SettingsDraft.Field field, string focus) => field.Label == focus ||
+        field.Label.StartsWith(focus + "[", StringComparison.Ordinal) ||
+        field.Label.StartsWith(focus + " › ", StringComparison.Ordinal);
+
+    private static ScrollViewer BuildForm(SettingsDraft draft, string name, string? focus)
     {
         var summary = new TextBlock { TextWrapping = TextWrapping.Wrap };
         var rows = new StackPanel { Spacing = 14, Padding = new Thickness(0, 0, 14, 0) };
         void Refresh() => summary.Text = $"{name} · {draft.Fields.Count} settings · {draft.Fields.Count(f => f.Changed)} pending";
         Refresh();
         rows.Children.Add(summary);
-        foreach (var field in draft.Fields)
+        foreach (var field in draft.Fields.OrderByDescending(f => focus != null && MatchesFinding(f, focus)))
         {
             var group = new StackPanel { Spacing = 4 };
             var reset = new Button { Content = "Undo", Visibility = Visibility.Collapsed };

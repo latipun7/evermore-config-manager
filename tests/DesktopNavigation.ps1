@@ -57,7 +57,12 @@ try {
     if (!(Find-EvermoreControl 'PairButton')) { throw "Distribution replaced Compare." }
     Test-EvermorePage 'ExportLink' @('ExportButton','BundleSummary','Search','SelectZipButton') @('EditButton','PairButton','BackupButton','MembershipFilter')
     Test-EvermorePage 'ArchiveLink' @('BackupButton','RestoreButton') @('ExportButton','Search')
-    Test-EvermorePage 'PreferencesLink' @('ThemeChoice','SystemAccent','PrivateKeys','PrivateValues') @('EditButton')
+    Test-EvermorePage 'PreferencesLink' @('ThemeChoice','SystemAccent','PrivateKeys','PrivateValues','ManageDecisionsButton') @('EditButton')
+    (Wait-EvermoreControl 'ManageDecisionsButton').GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke()
+    $close = Wait-EvermoreControl 'CloseButton'
+    if ($close.Current.Name -ne 'Close') { throw "Unexpected review dialog." }
+    $close.GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke()
+    Start-Sleep -Milliseconds 400
     Test-EvermorePage 'AboutLink' @('BuildVersion','DataPath') @('PrivateKeys')
     Test-EvermorePage 'HomeLink' @('ScanButton','LocationTitle') @('PrivateKeys','Search')
 }

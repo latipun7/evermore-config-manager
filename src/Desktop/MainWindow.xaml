@@ -262,6 +262,16 @@
               <TextBlock x:Name="ModTitle" Text="Select a mod" Style="{ThemeResource SubtitleTextBlockStyle}" TextWrapping="Wrap"/>
               <TextBlock x:Name="ModIdentity" TextWrapping="Wrap" IsTextSelectionEnabled="True" FontFamily="Cascadia Mono"/>
               <TextBlock x:Name="ModPrivacy" Text="Select a row for details. Open a mod to inspect its settings." TextWrapping="Wrap"/>
+              <StackPanel x:Name="FindingPanel" Visibility="Collapsed" Spacing="6">
+                <ComboBox x:Name="FindingChoice" Header="Privacy finding" HorizontalAlignment="Stretch"
+                          SelectionChanged="FindingChanged"/>
+                <TextBlock x:Name="FindingDetails" TextWrapping="Wrap" IsTextSelectionEnabled="True"/>
+                <Button x:Name="ChangeDecisionButton" Content="Change decision" Click="ChangeDecision" HorizontalAlignment="Stretch"/>
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                  <Button x:Name="ResetDecisionButton" Content="Reset" Click="ResetDecision"/>
+                  <Button x:Name="EditFindingButton" Content="Edit" Click="EditJson"/>
+                </StackPanel>
+              </StackPanel>
             </StackPanel>
           </ScrollViewer>
           <StackPanel Grid.Row="1" Spacing="6">
@@ -352,10 +362,11 @@
             <ListView.ItemTemplate><DataTemplate><TextBlock Text="{Binding}" TextWrapping="Wrap" Margin="0,6"/></DataTemplate></ListView.ItemTemplate>
           </ListView>
         </Expander>
-        <TextBlock Text="Always exclude from public exports" FontWeight="SemiBold" FontSize="16"/>
-        <TextBlock Text="One entry per line, across all mods. A match removes the entire property, including its array or object. These rules override Include decisions. Rules are saved locally as plain text. Never enter secrets here." TextWrapping="Wrap"/>
+        <Button x:Name="ManageDecisionsButton" Content="Manage review decisions" Click="ManageDecisions"/>
+        <TextBlock Text="Custom privacy rules" FontWeight="SemiBold" FontSize="16"/>
+        <TextBlock Text="One entry per line across all mods. Matches block export of the affected config until reviewed. Exclude omits the entire property, including an array or object. Include shares it. Rules are saved locally as plain text. Never enter secrets here." TextWrapping="Wrap"/>
         <TextBox x:Name="PrivateKeys" Header="Key names · exact, case-insensitive" PlaceholderText="Example: CustomPlayerName" AcceptsReturn="True" MinHeight="70" MaxHeight="160" IsSpellCheckEnabled="False"/>
-        <TextBox x:Name="PrivateValues" Header="String values · exact, case-sensitive" PlaceholderText="Example: My private farm" AcceptsReturn="True" MinHeight="70" MaxHeight="160" IsSpellCheckEnabled="False" IsTextPredictionEnabled="False"/>
+        <TextBox x:Name="PrivateValues" Header="String values · contains, case-insensitive" PlaceholderText="Example: My private farm" AcceptsReturn="True" MinHeight="70" MaxHeight="160" IsSpellCheckEnabled="False" IsTextPredictionEnabled="False"/>
         <Button Content="Save rules and rescan" Click="SaveRules" Style="{ThemeResource AccentButtonStyle}"/>
         <TextBlock x:Name="RuleStatus" TextWrapping="Wrap"/>
       </StackPanel>
@@ -372,7 +383,7 @@
           <StackPanel Spacing="8">
             <TextBlock Text="2.0 alpha · Windows desktop redesign" FontWeight="SemiBold"/>
             <TextBlock Text="Browse detected mods, edit individual settings or highlighted JSON, and undo pending field changes." TextWrapping="Wrap"/>
-            <TextBlock Text="Review privacy findings, set custom exclusions and compare a previous ZIP before sharing an update." TextWrapping="Wrap"/>
+            <TextBlock Text="Review privacy findings, set custom privacy rules and compare a previous ZIP before sharing an update." TextWrapping="Wrap"/>
             <TextBlock Text="Create private backups and restore trusted ZIPs with write protection while the game is running." TextWrapping="Wrap"/>
           </StackPanel>
         </Expander>

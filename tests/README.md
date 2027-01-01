@@ -33,7 +33,7 @@ because the live process guard applies even to disposable files.
 | --- | --- |
 | Smoke/CharacterTests.cs | Printable and escaped text, all ASCII characters, Unicode, keys, editor formatting, actual file writes, ZIP export, audit and both changelog sources |
 | Smoke/AuditTests.cs | ZIP and live discovery, unsafe inputs, report privacy, optional desktop CLI |
-| Smoke/PrivacyTests.cs | Sensitive settings, review decisions, custom exclusions and legacy settings |
+| Smoke/PrivacyTests.cs | Custom key and substring detection, partial review, persistence, reset, ZIP contents, masked comparisons and legacy decisions |
 | Smoke/ArchiveTests.cs | Selection, combined filters, hidden choices, stale inputs, public and private archives |
 | Smoke/RestoreTests.cs | Comparison statuses, masking, backup verification, interrupted writes, recovery, links and edit validation |
 | Smoke/Program.cs | File selection, nested drafts, numeric validation and undo |
