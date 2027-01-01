@@ -2,6 +2,11 @@
 
 ## Current state
 
+2027-01-01 — Configs, Compare and Export now sort by display name ignoring
+case, then by path. Debug build, smoke tests including desktop CLI and Windows
+navigation passed. Sorting is covered by fixture tests. The portable ZIP
+predates this change.
+
 The working release is 2.0.0-alpha.1 for Windows x64. Read
 [product decisions](product-ux.md) for intended behavior and
 [the regression guide](../tests/README.md) for the test-first workflow.

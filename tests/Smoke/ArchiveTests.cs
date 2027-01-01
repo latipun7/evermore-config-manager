@@ -61,6 +61,11 @@ internal static class ArchiveTests
             var scan = ModScanner.Scan(root, rules);
             var selection = new BundleSelection();
             selection.Update(root, scan);
+            Check(selection.Filter("").First().Name == "Alpha", "Display nested Alpha before root-level Bad");
+            var archives = new BundleSelection();
+            archives.LoadComparison([new("A/Beta/config.json", "Beta", "", true, []),
+                new("Z/alpha/config.json", "alpha", "", true, [])]);
+            Check(archives.Filter("", ["New"]).First().Name == "alpha", "Sort ZIP rows by name ignoring case");
             selection.Rows.Single(r => r.Config?.Id == "a").Comparison = "Changed";
             selection.Rows.Single(r => r.Name == "Beta").Comparison = "New";
             Check(selection.Filter("", ["Changed"]).Single().Config?.Id == "a" &&
