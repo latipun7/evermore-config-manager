@@ -37,6 +37,8 @@ public sealed partial class MainWindow : Window
 
     private void ShowFolder(string? saved)
     {
+        previousBundle = null;
+        MembershipFilter.Visibility = ReferenceName.Visibility = Visibility.Collapsed;
         EditStatus.Text = "";
         active = saved ?? detected;
         MissingFolder.IsOpen = active == null;
@@ -90,7 +92,7 @@ public sealed partial class MainWindow : Window
     {
         if (Configs == null) return;
         var previous = Configs.SelectedItem as BundleRow;
-        var visible = VisibleSelection.Filter(Search.Text.Trim(), ComparisonFilter);
+        var visible = VisibleSelection.Filter(Search.Text.Trim(), ComparisonFilter, Membership);
         Configs.ItemsSource = visible;
         if (previous != null && visible.Contains(previous)) Configs.SelectedItem = previous;
         else if (ComparisonFilter.Length != 0) Configs.SelectedItem = visible.FirstOrDefault();
@@ -114,6 +116,7 @@ public sealed partial class MainWindow : Window
         PrivacyResults.ItemsSource = results;
 
         CompareButton.IsEnabled = items.Any(i => i.Eligible);
+        SelectZipButton.IsEnabled = items.Count > 0;
         selection.Update(active, items);
         foreach (var row in selection.Rows)
         {
@@ -127,7 +130,7 @@ public sealed partial class MainWindow : Window
     private void UpdateCount()
     {
         var count = VisibleSelection.SelectedPaths.Count();
-        var hidden = count - VisibleSelection.Filter(Search.Text.Trim(), ComparisonFilter).Count(row => row.Selected);
+        var hidden = count - VisibleSelection.Filter(Search.Text.Trim(), ComparisonFilter, Membership).Count(row => row.Selected);
         SelectionCount.Text = $"{Configs.Items.Count} shown · {count} selected · {hidden} hidden";
         UpdateBundlePreview();
         ExportButton.IsEnabled = selection.Selected.Any();
@@ -140,7 +143,7 @@ public sealed partial class MainWindow : Window
     private void SetVisible(bool value)
     {
         bulkChange = true;
-        try { VisibleSelection.SelectVisible(Search.Text.Trim(), value, ComparisonFilter); }
+        try { VisibleSelection.SelectVisible(Search.Text.Trim(), value, ComparisonFilter, Membership); }
         finally { bulkChange = false; }
         UpdateCount();
     }

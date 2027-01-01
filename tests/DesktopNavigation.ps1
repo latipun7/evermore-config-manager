@@ -55,7 +55,7 @@ try {
     $group.Expand()
     $null = Wait-EvermoreControl 'ExportLink'
     if (!(Find-EvermoreControl 'PairButton')) { throw "Distribution replaced Compare." }
-    Test-EvermorePage 'ExportLink' @('ExportButton','BundleSummary','Search') @('EditButton','PairButton','BackupButton')
+    Test-EvermorePage 'ExportLink' @('ExportButton','BundleSummary','Search','SelectZipButton') @('EditButton','PairButton','BackupButton','MembershipFilter')
     Test-EvermorePage 'ArchiveLink' @('BackupButton','RestoreButton') @('ExportButton','Search')
     Test-EvermorePage 'PreferencesLink' @('ThemeChoice','SystemAccent','PrivateKeys','PrivateValues') @('EditButton')
     Test-EvermorePage 'AboutLink' @('BuildVersion','DataPath') @('PrivateKeys')

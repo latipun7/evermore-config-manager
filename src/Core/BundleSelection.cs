@@ -53,8 +53,39 @@ public sealed class BundleRow : INotifyPropertyChanged
     }
 }
 
+public sealed class PreviousBundle
+{
+    private readonly HashSet<string> paths;
+
+    public PreviousBundle(Snapshot snapshot, IReadOnlyList<BundleRow> rows)
+    {
+        paths = snapshot.Documents.Keys.ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var matched = rows.Where(Contains).ToArray();
+        Missing = paths.Except(matched.Select(row => row.Path), StringComparer.OrdinalIgnoreCase)
+            .Order(StringComparer.OrdinalIgnoreCase).ToArray();
+        Blocked = matched.Where(row => !row.Eligible)
+            .Select(row => (row.Path, row.Config!.Status)).ToArray();
+        EligibleCount = matched.Length - Blocked.Length;
+        OutsideCount = rows.Count - matched.Length;
+    }
+
+    public string[] Missing { get; }
+    public (string Path, ConfigStatus Status)[] Blocked { get; }
+    public int EligibleCount { get; }
+    public int OutsideCount { get; }
+    public bool Contains(BundleRow row) => paths.Contains(row.Path);
+}
+
 public sealed class BundleSelection
 {
+    public void ApplyPrevious(PreviousBundle reference, bool replace)
+    {
+        foreach (var row in Rows)
+        {
+            if (reference.Contains(row)) row.Selected = true;
+            else if (replace) row.Selected = false;
+        }
+    }
     private string? root;
     public IReadOnlyList<BundleRow> Rows { get; private set; } = [];
     public IEnumerable<ModConfig> Selected => Rows.Where(row => row.Selected).Select(row => row.Config).OfType<ModConfig>();
@@ -76,15 +107,18 @@ public sealed class BundleSelection
         Rows = SortRows(items.Select(item => new BundleRow(item) { Selected = previous.Contains(item.Path) }));
     }
 
-    public BundleRow[] Filter(string query, IReadOnlyCollection<string>? statuses = null) => Rows
+    public BundleRow[] Filter(string query, IReadOnlyCollection<string>? statuses = null,
+        Func<BundleRow, bool>? membership = null) => Rows
+        .Where(row => membership == null || membership(row))
         .Where(row => statuses is not { Count: > 0 } || (row.Comparison != null && statuses.Contains(row.Comparison)))
         .Where(row =>
         row.Name.Contains(query, StringComparison.OrdinalIgnoreCase) ||
         row.Path.Contains(query, StringComparison.OrdinalIgnoreCase) ||
         row.Config?.Id?.Contains(query, StringComparison.OrdinalIgnoreCase) == true).ToArray();
 
-    public void SelectVisible(string query, bool selected, IReadOnlyCollection<string>? statuses = null)
+    public void SelectVisible(string query, bool selected, IReadOnlyCollection<string>? statuses = null,
+        Func<BundleRow, bool>? membership = null)
     {
-        foreach (var row in Filter(query, statuses)) row.Selected = selected;
+        foreach (var row in Filter(query, statuses, membership)) row.Selected = selected;
     }
 }

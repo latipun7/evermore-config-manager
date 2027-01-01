@@ -57,6 +57,16 @@ Default to System with Evermore Accent. Support Light, Dark and Windows Accent i
 
 Use subtle navigation fades, sliding inspector, smooth pane resizing, native toggles, save checkmarks, initial counter transitions, loading skeletons when useful and brief diff highlights. Keep ambient animation lightweight and pause it while inactive. Honor Windows reduced motion.
 
+### Reusing an export selection
+
+Export > Select from ZIP matches relative config paths case-insensitively.
+Preview eligible matches, missing paths, blocked paths with reasons and the
+count outside the ZIP. Replace defaults to all eligible matches across hidden
+and visible rows. Add preserves existing checks. Cancel and zero eligible
+matches leave checks unchanged. After applying, filter by ZIP membership
+alongside search. Always export current reviewed settings. Renamed folders
+require manual selection.
+
 ## Delivery and checks
 
 Prioritize Home and Configs, then standalone editing and comparison. The broader roadmap includes profiles, merge, multiple workspaces and companion research. The full scope has no single release commitment.

@@ -226,6 +226,8 @@ public sealed partial class MainWindow
         }
         ArchiveActions.Visibility = ArchiveStatus.Visibility = Show(backup || export);
         ExportButton.Visibility = Show(export);
+        SelectZipButton.Visibility = Show(export);
+        MembershipFilter.Visibility = ReferenceName.Visibility = Show(export && previousBundle != null);
         BackupButton.Visibility = RestoreButton.Visibility = Show(backup);
         PairButton.Visibility = CompareButton.Visibility = ChangelogButton.Visibility = Show(compare);
         ZipActions.Visibility = Show(compare || backup);

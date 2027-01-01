@@ -101,6 +101,31 @@ internal static class ArchiveTests
                 !json.RootElement.GetProperty("Nested").TryGetProperty("ApiKey", out _) &&
                 !Encoding.UTF8.GetString(output).Contains("private"), "Sanitized JSON");
             new ZipSnapshotSource().Read(bundle);
+            var previous = Path.Combine(temp.FullName, "previous.zip");
+            using (var zip = ZipFile.Open(previous, ZipArchiveMode.Create))
+                foreach (var path in new[] { "GROUP/alpha/config.json", "Gone/config.json", "Pending/config.json" })
+                {
+                    using var writer = new StreamWriter(zip.CreateEntry(path).Open());
+                    writer.Write("{Keep:0}");
+                }
+            selection.SelectVisible("Alpha", false);
+            var reference = new PreviousBundle(new ZipSnapshotSource().Read(previous), selection.Rows);
+            Check(reference.EligibleCount == 1 && reference.OutsideCount == scan.Count - 2 &&
+                reference.Missing.Single() == "Gone/config.json" && reference.Blocked.Single().Path == "Pending/config.json" &&
+                selection.Selected.Single().Id == "b", "Preview missing and blocked rows without changing selection");
+            Check(selection.Filter("", membership: reference.Contains).Length == 2 &&
+                selection.Filter("Alpha", membership: row => !reference.Contains(row)).Length == 0,
+                "ZIP membership includes blocked matches and intersects search");
+            selection.ApplyPrevious(reference, replace: false);
+            Check(selection.Selected.Count() == 2, "Add eligible ZIP matches without clearing Beta");
+            selection.ApplyPrevious(reference, replace: true);
+            Check(selection.Selected.Single().Id == "a", "Replace selections across all rows");
+            var fresh = Path.Combine(temp.FullName, "fresh.zip");
+            ConfigArchive.Export(root, fresh, selection.Selected);
+            using var current = JsonDocument.Parse(Read(fresh).Single().Value);
+            Check(current.RootElement.GetProperty("Keep").GetInt32() == 42, "Use current values after ZIP selection");
+            selection.SelectVisible("Beta", true, membership: row => !reference.Contains(row));
+            Check(selection.Selected.Count() == 2, "Bulk selection preserves hidden ZIP matches");
             var prior = File.ReadAllBytes(bundle);
             Reject<IOException>(() => ConfigArchive.Backup(root, bundle, scan));
             Check(File.ReadAllBytes(bundle).SequenceEqual(prior), "No overwrite");

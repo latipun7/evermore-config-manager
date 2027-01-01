@@ -2,6 +2,10 @@
 
 ## Current state
 
+Export now supports Select from ZIP with Replace/Add, a preview and membership
+filters. Matching uses relative paths. Check the native picker, preview and
+filter interactions manually with disposable ZIPs before packaging.
+
 2027-01-01 — Configs, Compare and Export now sort by display name ignoring
 case, then by path. Debug build, smoke tests including desktop CLI and Windows
 navigation passed. Sorting is covered by fixture tests. The portable ZIP
