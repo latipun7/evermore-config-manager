@@ -1,4 +1,4 @@
-﻿# Run in an interactive Windows session. Only the new test window is controlled.
+# Run in an interactive Windows session. Only the new test window is controlled.
 param(
     [string]$Executable = "$PSScriptRoot\..\src\Desktop\bin\Debug\net10.0-windows10.0.22621.0\win-x64\Evermore.ConfigManager.exe",
     [switch]$KeepOpen
@@ -55,7 +55,7 @@ try {
     $group.Expand()
     $null = Wait-EvermoreControl 'ExportLink'
     if (!(Find-EvermoreControl 'PairButton')) { throw "Distribution replaced Compare." }
-    Test-EvermorePage 'ExportLink' @('ExportButton','BundleSummary','Search','SelectZipButton') @('EditButton','PairButton','BackupButton','MembershipFilter')
+    Test-EvermorePage 'ExportLink' @('ExportButton','BundleSummary','Search','SelectZipButton') @('EditButton','PairButton','BackupButton','MembershipFilter','RequireReview','NextPending')
     Test-EvermorePage 'ArchiveLink' @('BackupButton','RestoreButton') @('ExportButton','Search')
     Test-EvermorePage 'PreferencesLink' @('ThemeChoice','SystemAccent','PrivateKeys','PrivateValues','ManageDecisionsButton') @('EditButton')
     (Wait-EvermoreControl 'ManageDecisionsButton').GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke()
@@ -65,6 +65,10 @@ try {
     Start-Sleep -Milliseconds 400
     Test-EvermorePage 'AboutLink' @('BuildVersion','DataPath') @('PrivateKeys')
     Test-EvermorePage 'HomeLink' @('ScanButton','LocationTitle') @('PrivateKeys','Search')
+    if ($KeepOpen) {
+        if (!(Find-EvermoreControl 'ExportLink')) { $group.Expand() }
+        Test-EvermorePage 'ExportLink' @('SelectZipButton','BundleSummary') @('RequireReview')
+    }
 }
 finally {
     if (!$KeepOpen -and !$process.HasExited) { $null = $process.CloseMainWindow() }

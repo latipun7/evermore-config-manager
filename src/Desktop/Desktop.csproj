@@ -1,4 +1,4 @@
-﻿<Project Sdk="Microsoft.NET.Sdk">
+<Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
     <TargetFramework>net10.0-windows10.0.22621.0</TargetFramework>
@@ -14,6 +14,7 @@
     <ApplicationManifest>app.manifest</ApplicationManifest>
   </PropertyGroup>
   <ItemGroup>
+    <Compile Include="../../tests/DesktopReview.cs" Link="DesktopReview.cs" Condition="'$(Configuration)' == 'Debug'" />
     <Compile Include="../../tests/DesktopAccent.cs" Link="DesktopAccent.cs" Condition="'$(Configuration)' == 'Debug'" />
     <Content Include="Assets/*" CopyToOutputDirectory="PreserveNewest"/>
     <ProjectReference Include="../Core/Core.csproj" />

@@ -1,4 +1,4 @@
-﻿# Regression guide
+# Regression guide
 
 Run commands from the repository root. Use disposable data for file workflows.
 A normal build requires the dependencies described in the root README.
@@ -26,6 +26,10 @@ window, allows the normal read-only startup scan, checks navigation and closes
 only that window. Pass `-KeepOpen` to review the build or `-Executable` for a
 different output path. Close the game before running restore and save tests
 because the live process guard applies even to disposable files.
+
+For the export review popup, run the Debug build with `--test-review` on
+an interactive desktop. It skips Mods discovery and uses two in-memory mods
+to check popup width, correction, approval, navigation and reopening.
 
 For accent changes, run the Debug-only WinUI test on an interactive desktop
 with Windows high contrast off. It opens a temporary window, skips Mods

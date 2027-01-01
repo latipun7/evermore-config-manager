@@ -15,6 +15,12 @@ public sealed partial class MainWindow
             {
                 1 => zip.Contains,
                 2 => row => !zip.Contains(row),
+                3 => row => row.Selected && row.Review?.Pending == true,
+                4 => row => row.Review?.Status == "Changed",
+                5 => row => row.Review?.Status == "New",
+                6 => row => row.Review?.Approved == true,
+                7 => row => row.Review?.Status == "Unchanged",
+                8 => row => !row.Eligible,
                 _ => null
             }
             : null;
@@ -46,7 +52,7 @@ public sealed partial class MainWindow
             AddText(name);
             AddText($"{zip.EligibleCount} eligible matches · {zip.Missing.Length} missing · " +
                 $"{zip.Blocked.Length} blocked · {zip.OutsideCount} outside this ZIP");
-            AddText("Matches use relative paths across all mods, including hidden rows. Export uses current settings.");
+            AddText("Matches use relative paths across all mods, including hidden rows. Review changes against this ZIP before export. Applying replaces any previous corrections.");
             if (zip.EligibleCount > 0)
             {
                 panel.Children.Add(replace);
@@ -69,6 +75,7 @@ public sealed partial class MainWindow
             try { selection.ApplyPrevious(zip, replace.IsChecked == true); }
             finally { bulkChange = false; }
             previousBundle = zip;
+            RequireReview.IsChecked = true;
             ArchiveStatus.Text = "Selection applied. Bundles use checked rows and apply exclusions.";
             ReferenceName.Text = $"Previous ZIP · {name}";
             MembershipFilter.Visibility = ReferenceName.Visibility = Visibility.Visible;

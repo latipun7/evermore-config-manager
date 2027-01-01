@@ -1,4 +1,4 @@
-﻿using Evermore.ConfigManager.Infrastructure;
+using Evermore.ConfigManager.Infrastructure;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
@@ -41,6 +41,12 @@ public sealed partial class MainWindow
         PaintAccent();
         ready = true;
 #if DEBUG
+        if (Environment.GetCommandLineArgs() is [_, "--test-review"])
+        {
+            Surface.Loaded -= LoadLocation;
+            Root.Loaded += TestReview;
+            return;
+        }
         if (Environment.GetCommandLineArgs() is [_, "--test-accent"])
         {
             Surface.Loaded -= LoadLocation;

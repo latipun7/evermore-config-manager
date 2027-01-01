@@ -1,4 +1,4 @@
-﻿using System.IO.Compression;
+using System.IO.Compression;
 using System.Text;
 using System.Text.Json;
 using Evermore.ConfigManager.Core;
@@ -120,6 +120,34 @@ internal static class ArchiveTests
             Check(selection.Selected.Count() == 2, "Add eligible ZIP matches without clearing Beta");
             selection.ApplyPrevious(reference, replace: true);
             Check(selection.Selected.Single().Id == "a", "Replace selections across all rows");
+            var reviewedRow = selection.Rows.Single(r => r.Selected);
+            reviewedRow.SetDisplay(true, false);
+            Check(reviewedRow.StatusLabel == "Changed", "Show changed export against previous ZIP");
+            var review = reviewedRow.Review!;
+            var reviews = new Dictionary<ModConfig, BundleReview> { [reviewedRow.Config!] = review };
+            var corrected = Path.Combine(temp.FullName, "corrected.zip");
+            Check(review[0] == new SettingChange("Keep", "0", "42"), "Display previous and sanitized current");
+            review.Approve();
+            review.Toggle(0);
+            Reject<InvalidOperationException>(() => ConfigArchive.Export(root, corrected, selection.Selected, reviews));
+            review.Approve();
+            ConfigArchive.Export(root, corrected, selection.Selected, reviews);
+            using var correctedJson = JsonDocument.Parse(Read(corrected).Single().Value);
+            Check(correctedJson.RootElement.GetProperty("Keep").GetInt32() == 0 &&
+                !correctedJson.RootElement.GetProperty("Nested").TryGetProperty("ApiKey", out _), "Reviewed ZIP only");
+            selection.Update(root, ModScanner.Scan(root, rules), reference.Snapshot);
+            Check(selection.Rows.Single(r => r.Selected).Review is { Approved: true } retained &&
+                retained.Applied(0), "Keep decisions on unchanged rescan");
+            var privateZip = new Snapshot();
+            privateZip.Add(reviewedRow.Path, Encoding.UTF8.GetBytes("{Keep:'Bearer private',Nested:{ApiKey:'hidden'}}"));
+            var maskedReview = new BundleReview(reviewedRow.Config!, privateZip);
+            Check(maskedReview.Count == 2 && !maskedReview.Editable(0) && !maskedReview.Editable(1) &&
+                maskedReview[0].Before.Contains("[private]") && maskedReview[1].Before.Contains("[private]"),
+                "Mask private reference values and prevent reuse");
+            var unchangedZip = new Snapshot();
+            unchangedZip.Add(reviewedRow.Path, Encoding.UTF8.GetBytes("{Keep:42,Nested:{}}"));
+            Check(new BundleReview(reviewedRow.Config!, unchangedZip).Status == "Unchanged",
+                "Ignore formatting and property order after exclusion");
             var fresh = Path.Combine(temp.FullName, "fresh.zip");
             ConfigArchive.Export(root, fresh, selection.Selected);
             using var current = JsonDocument.Parse(Read(fresh).Single().Value);

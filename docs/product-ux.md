@@ -64,7 +64,16 @@ Preview eligible matches, missing paths, blocked paths with reasons and the
 count outside the ZIP. Replace defaults to all eligible matches across hidden
 and visible rows. Add preserves existing checks. Cancel and zero eligible
 matches leave checks unchanged. After applying, filter by ZIP membership
-alongside search. Always export current reviewed settings. Renamed folders
+alongside search. Use the ZIP as a session reference. Compare sanitized settings with the reference
+and mask private values in the export preview. Require approval by default for
+selected changed, new or unreadable reference entries. Allow bulk approval.
+Open review only from Review changes. Use a 90% modal with its own search,
+status filter and progress. Keep the mod list beside the comparison or above
+it at narrow widths. Show previous, current and outgoing values. Approve & next
+advances within the filtered list. Done and Escape keep session decisions.
+Allow export-only overrides for compatible nonprivate scalar values and omission
+of new scalar settings. Never restore removed keys. Clear corrections when
+switching references or when the corresponding config changes. Renamed folders
 require manual selection.
 
 ## Delivery and checks
@@ -107,7 +116,7 @@ comparison without altering the checked rows used for changelog export.
 
 Use the active accent for Save config and a neutral style for Discard. Export
 uses a bundle preview instead of editing controls. Show selected totals, excluded
-keys, per-mod eligibility and review decisions without raw values. Allow adding
+keys, per-mod eligibility and review decisions. Show masked changes when a reference is active. Allow adding
 or removing eligible configs and direct blocked items to Configs. On Compare,
 combine text search with any subset of Changed, New, Removed and Unchanged.
 No status selection shows all. Removed applies only to ZIP vs ZIP.

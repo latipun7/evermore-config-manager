@@ -1,4 +1,4 @@
-﻿using Evermore.ConfigManager.Core;
+using Evermore.ConfigManager.Core;
 using Evermore.ConfigManager.Infrastructure;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
@@ -66,6 +66,7 @@ public sealed partial class MainWindow
         int exclusions = selected.Sum(m => m.Findings.Count(f => f.Decision == Decision.Exclude));
         BundleSummary.Text = $"{selected.Length} configs selected · {exclusions} excluded keys";
         var row = Configs.SelectedItem as BundleRow;
+        RenderReview();
         var mod = row?.Config;
         ExportMod.Text = mod?.Name ?? "Select a mod";
         ExportPath.Text = mod?.Path ?? "";

@@ -8,10 +8,12 @@ public static class ConfigArchive
     public static void Backup(string root, string destination, IEnumerable<ModConfig> scan) =>
         Write(root, destination, scan.Where(item => item.Status != ConfigStatus.Invalid).ToArray(), false);
 
-    public static void Export(string root, string destination, IEnumerable<ModConfig> selection) =>
-        Write(root, destination, selection.ToArray(), true);
+    public static void Export(string root, string destination, IEnumerable<ModConfig> selection,
+        IReadOnlyDictionary<ModConfig, BundleReview>? reviews = null, bool requireReview = true) =>
+        Write(root, destination, selection.ToArray(), true, reviews, requireReview);
 
-    private static void Write(string root, string destination, ModConfig[] items, bool bundle)
+    private static void Write(string root, string destination, ModConfig[] items, bool bundle,
+        IReadOnlyDictionary<ModConfig, BundleReview>? reviews = null, bool requireReview = true)
     {
         if (items.Length == 0 || items.Length > 10_000 || (bundle && items.Any(item => !item.Eligible)))
             throw new InvalidOperationException("Invalid archive selection.");
@@ -32,7 +34,8 @@ public static class ConfigArchive
                 long total = 0;
                 foreach (var item in items)
                 {
-                    var bytes = bundle ? item.BundleBytes() : item.OriginalBytes();
+                    var bytes = !bundle ? item.OriginalBytes() : reviews == null
+                        ? item.BundleBytes() : reviews[item].Render(item, requireReview);
                     if (bytes.Length > 16_000_000 || (total += bytes.Length) > 128_000_000)
                         throw new InvalidDataException("Archive size limit exceeded.");
                     using var output = zip.CreateEntry(item.Path).Open();

@@ -1,4 +1,4 @@
-﻿using Evermore.ConfigManager.Core;
+using Evermore.ConfigManager.Core;
 using Evermore.ConfigManager.Infrastructure;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml;
@@ -117,7 +117,12 @@ public sealed partial class MainWindow : Window
 
         CompareButton.IsEnabled = items.Any(i => i.Eligible);
         SelectZipButton.IsEnabled = items.Count > 0;
-        selection.Update(active, items);
+        selection.Update(active, items, previousBundle?.Snapshot);
+        if (previousBundle != null)
+        {
+            previousBundle = new PreviousBundle(previousBundle.Snapshot, selection.Rows);
+            ArchiveStatus.Text = "Scan updated. Check changed configs again.";
+        }
         foreach (var row in selection.Rows)
         {
             row.SetDisplay(ReferenceEquals(Nav.SelectedItem, CompareLink) || ReferenceEquals(Nav.SelectedItem, ExportLink), ReferenceEquals(Nav.SelectedItem, CompareLink));
@@ -133,7 +138,7 @@ public sealed partial class MainWindow : Window
         var hidden = count - VisibleSelection.Filter(Search.Text.Trim(), ComparisonFilter, Membership).Count(row => row.Selected);
         SelectionCount.Text = $"{Configs.Items.Count} shown · {count} selected · {hidden} hidden";
         UpdateBundlePreview();
-        ExportButton.IsEnabled = selection.Selected.Any();
+        ExportButton.IsEnabled = selection.Selected.Any() && !ReviewBlocked;
         ChangelogButton.IsEnabled = count > 0 && baseline != null;
     }
 
@@ -300,9 +305,13 @@ public sealed partial class MainWindow : Window
         if (active is not { } root) return;
         var scan = items;
         var selected = selection.Selected.ToArray();
+        if (bundle && ReviewBlocked) return;
+        var reviews = bundle && previousBundle != null ? selection.Rows.Where(r => r.Selected)
+            .ToDictionary(r => r.Config!, r => r.Review!) : null;
+        bool requireReview = RequireReview.IsChecked == true;
         var count = bundle ? selected.Length : scan.Count(item => item.Status != ConfigStatus.Invalid);
         var warning = bundle
-            ? $"{SelectionCount.Text}. Excluded keys will be removed. Included values may still be private. Check the ZIP before sharing."
+            ? $"{SelectionCount.Text}. {BundleSummary.Text}. Excluded keys will be removed. Included values may still be private. Check the ZIP before sharing."
             : $"Back up all {count} readable valid configs, including unchecked and sensitive values. Keep this ZIP private.";
         if (await Ask(bundle ? "Export bundle ZIP" : "Private backup", warning, "Choose destination", "")
             != ContentDialogResult.Primary) return;
@@ -324,7 +333,7 @@ public sealed partial class MainWindow : Window
                     var current = ExportRules.Load(RulePath);
                     if (!current.Keys.SequenceEqual(appliedRules.Keys) || !current.Values.SequenceEqual(appliedRules.Values))
                         throw new InvalidOperationException("Export rules changed.");
-                    ConfigArchive.Export(root, destination, selected);
+                    ConfigArchive.Export(root, destination, selected, reviews, requireReview);
                 }
                 else ConfigArchive.Backup(root, destination, scan);
             });
