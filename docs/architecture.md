@@ -113,6 +113,11 @@ operation failure and 2 for invalid audit arguments.
    size limits and writes a temporary ZIP. It verifies scanned manifests and
    original files before publishing without overwrite. The desktop also
    checks that export rules have not changed. Corrections stay in memory.
+5. Only an applied Export reference supplies a `BundleChangelog`. Capture
+   the exact bytes written to each ZIP entry in a snapshot. Compare it with
+   the loaded reference using `Changelog.CompareArchives` and current rules,
+   including removed paths. Publish Markdown separately without overwrite
+   and report partial success if the ZIP was saved but Markdown failed.
 
 ## Backup, restore and concurrency
 

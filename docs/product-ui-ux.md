@@ -89,6 +89,10 @@ search and shared active checkboxes, including hidden rows. Compare drops
 both archive paths, results and status filters. Export drops its reference,
 membership filter, approvals and corrections. Preserve the other page's ZIP.
 
+Share active checkboxes across ZIP vs active mods and Export so users can
+review Configs, compare and export their selection directly. A Compare ZIP
+never sets the Export reference. ZIP vs ZIP keeps independent checks.
+
 Configs owns editing and privacy review. Compare is read-only and uses its right
 pane for the selected mod's masked setting diff, with ZIP and current values
 clearly labeled. Explain missing baselines, blocked configs, new files and no
@@ -135,6 +139,11 @@ Allow export-only overrides for compatible nonprivate scalar values and omission
 of new scalar settings. Never restore removed keys. Clear corrections when
 switching references or when the corresponding config changes. Renamed folders
 require manual selection.
+
+With an applied Export reference, preview both names and automatically save
+a sibling `-changelog.md` comparing the full reference with the final ZIP.
+Report any Markdown failure separately from ZIP success. Without a reference,
+export only the ZIP. Keep manual Save changelog available in Compare.
 
 Use text and color for Added, Changed and Removed. Let users expand long
 values. Show review progress in both the preview and dialog. Confirm approval

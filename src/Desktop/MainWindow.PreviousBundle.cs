@@ -37,12 +37,12 @@ public sealed partial class MainWindow
             PreviousBundle zip;
             try
             {
-                zip = await Task.Run(() => new PreviousBundle(new ZipSnapshotSource().Read(path), rows));
+                zip = await Task.Run(() => new PreviousBundle(new ZipSnapshotSource().Read(path), rows, path));
             }
             finally { Workspace.IsEnabled = true; }
             if (rows != selection.Rows || !ReferenceEquals(Nav.SelectedItem, ExportLink)) return;
 
-            var name = Path.GetFileName(path);
+            var name = zip.Name;
             var replace = new RadioButton { Content = "Replace current selection", IsChecked = true };
             var panel = new StackPanel { Spacing = 8 };
             void AddText(string text) => panel.Children.Add(new TextBlock
@@ -50,6 +50,7 @@ public sealed partial class MainWindow
                 Text = text, TextWrapping = TextWrapping.Wrap, IsTextSelectionEnabled = true
             });
             AddText(name);
+            AddText("Export will also save a Markdown changelog comparing this ZIP with the final bundle.");
             AddText($"{zip.EligibleCount} eligible matches · {zip.Missing.Length} missing · " +
                 $"{zip.Blocked.Length} blocked · {zip.OutsideCount} outside this ZIP");
             AddText("Matches use relative paths across all mods, including hidden rows. Review changes against this ZIP before export. Applying replaces any previous corrections.");

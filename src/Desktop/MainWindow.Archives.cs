@@ -238,7 +238,7 @@ public sealed partial class MainWindow
             "\nCheck rows to save a changelog. Masked values can hide changes.";
     }
 
-    private async Task<string?> ChooseOutput(string title, string warning, OutputName format)
+    private async Task<string?> ChooseOutput(string title, string warning, OutputName format, bool includeChangelog = false)
     {
         var time = DateTime.Now;
         var input = new TextBox { Header = "File name (optional)", PlaceholderText = "Use timestamp" };
@@ -257,6 +257,12 @@ public sealed partial class MainWindow
             var name = format.Resolve(input.Text, time);
             dialog.IsPrimaryButtonEnabled = name != null;
             preview.Text = name == null ? "Enter a valid Windows file name without a folder path." : $"Save as {name}";
+            if (includeChangelog && name != null)
+            {
+                var log = BundleChangelog.PathFor(name);
+                dialog.IsPrimaryButtonEnabled = log.Length <= 255;
+                preview.Text += dialog.IsPrimaryButtonEnabled ? $"\nChangelog: {log}" : "\nShorten the name to fit the changelog filename.";
+            }
         }
         input.TextChanged += (_, _) => UpdatePreview();
         UpdatePreview();
@@ -266,8 +272,11 @@ public sealed partial class MainWindow
         picker.FileTypeFilter.Add("*");
         if (await picker.PickSingleFolderAsync() is not { } folder) return null;
         var path = Path.Combine(folder.Path, format.Resolve(input.Text, time)!);
-        if (!File.Exists(path) && !Directory.Exists(path)) return path;
-        await Ask("Name already in use", "Choose another file name or destination folder.", "OK", "");
+        static bool Exists(string file) => File.Exists(file) || Directory.Exists(file);
+        var conflict = Exists(path) ? path : includeChangelog && Exists(BundleChangelog.PathFor(path))
+            ? BundleChangelog.PathFor(path) : null;
+        if (conflict == null) return path;
+        await Ask("Name already in use", $"{Path.GetFileName(conflict)} already exists. Choose another name or folder.", "OK", "");
         return null;
     }
 

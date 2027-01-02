@@ -51,6 +51,25 @@ Highlighting is limited to 150,000 displayed characters.
 
 ## Compare configurations
 
+### Review installed mods and export your selection
+
+1. Open **Configs** to inspect settings and resolve privacy findings.
+2. In **Compare**, choose **ZIP vs active mods** and select the previous
+   bundle. Filter by **Changed** or **New**, inspect the differences and
+   check the mods you want to distribute. Use **Save changelog** if you
+   want a Markdown report of the checked changes.
+3. Go directly to **Distribution → Export bundle**. The same active mods
+   are checked, including any hidden by search. Adjust the selection if
+   needed and choose **Export bundle ZIP**. Changes to these checkboxes
+   also appear in Compare.
+
+Choosing a ZIP in Compare does not set an Export reference. This workflow
+saves only the ZIP unless you already applied **Select from ZIP** in Export.
+If an old Export reference is still active, use **Clear ZIP** in Export
+before selecting mods in Compare because clearing also unchecks active mods.
+
+### Comparison modes
+
 Choose **ZIP vs active mods** to rescan the active folder and compare eligible
 export data with a previous ZIP. This mode only lists active configurations.
 
@@ -118,8 +137,17 @@ For example, start revision 7 with the configs you distributed in revision 6.
    selections, including hidden ones. **Done** or Escape retains decisions for
    this session. Changing references clears corrections. Recheck changed files
    after rescanning.
-5. Save and inspect the new ZIP. For a changelog of the actual release,
-   compare the two finished bundles using **ZIP vs ZIP**.
+5. Choose **Export bundle ZIP**. Check both names in the preview and choose
+   a folder. For example, saving `Revision 7.zip` also writes
+   `Revision 7-changelog.md` beside it. Review both files before sharing.
+
+Only an active **Select from ZIP** reference triggers the automatic report.
+It compares the complete reference with the final exported settings after
+corrections, exclusions and masking. A reference config left out of the new
+ZIP appears as removed, even if it is still installed. An unchanged bundle
+gets a zero-change summary. If either name is taken, choose another name or
+folder. If comparison or Markdown writing fails after the ZIP is saved,
+Evermore keeps the ZIP and reports the missing changelog.
 
 In Export, **Clear ZIP** removes the reference, approvals and export-only
 corrections. It resets search and the ZIP filter and unchecks all active mods,

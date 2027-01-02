@@ -119,7 +119,7 @@ internal static class ArchiveTests
                     writer.Write("{Keep:0}");
                 }
             selection.SelectVisible("Alpha", false);
-            var reference = new PreviousBundle(new ZipSnapshotSource().Read(previous), selection.Rows);
+            var reference = new PreviousBundle(new ZipSnapshotSource().Read(previous), selection.Rows, previous);
             Check(reference.EligibleCount == 1 && reference.OutsideCount == scan.Count - 2 &&
                 reference.Missing.Single() == "Gone/config.json" && reference.Blocked.Single().Path == "Pending/config.json" &&
                 selection.Selected.Single().Id == "b", "Preview missing and blocked rows without changing selection");
@@ -139,9 +139,17 @@ internal static class ArchiveTests
             Check(review[0] == new SettingChange("Keep", "0", "42"), "Display previous and sanitized current");
             review.Approve();
             review.Toggle(0);
-            Reject<InvalidOperationException>(() => ConfigArchive.Export(root, corrected, selection.Selected, reviews));
+            var log = new BundleChangelog(reference, ExportExclusions.Empty);
+            Reject<InvalidOperationException>(() => ConfigArchive.Export(root, corrected, selection.Selected, reviews, changelog: log));
+            Check(!File.Exists(BundleChangelog.PathFor(corrected)), "No changelog for failed export");
             review.Approve();
-            ConfigArchive.Export(root, corrected, selection.Selected, reviews);
+            ConfigArchive.Export(root, corrected, selection.Selected, reviews, changelog: log);
+            var markdown = Path.Combine(temp.FullName, "corrected-changelog.md");
+            Check(File.Exists(markdown), "Reference export must save a sibling changelog");
+            var changes = File.ReadAllText(markdown);
+            Check(changes.Contains("previous.zip") && changes.Contains("corrected.zip") &&
+                changes.Contains("2 removed") && changes.Contains("Gone/config.json") &&
+                !changes.Contains("42") && !changes.Contains("hidden"), "Compare final corrected ZIP including removals");
             using var correctedJson = JsonDocument.Parse(Read(corrected).Single().Value);
             Check(correctedJson.RootElement.GetProperty("Keep").GetInt32() == 0 &&
                 !correctedJson.RootElement.GetProperty("Nested").TryGetProperty("ApiKey", out _), "Reviewed ZIP only");
@@ -160,10 +168,32 @@ internal static class ArchiveTests
                 "Ignore formatting and property order after exclusion");
             var fresh = Path.Combine(temp.FullName, "fresh.zip");
             ConfigArchive.Export(root, fresh, selection.Selected);
+            Check(!File.Exists(Path.Combine(temp.FullName, "fresh-changelog.md")), "No automatic changelog without Export reference");
             using var current = JsonDocument.Parse(Read(fresh).Single().Value);
             Check(current.RootElement.GetProperty("Keep").GetInt32() == 42, "Use current values after ZIP selection");
             selection.SelectVisible("Beta", true, membership: row => !reference.Contains(row));
             Check(selection.Selected.Count() == 2, "Bulk selection preserves hidden ZIP matches");
+            var release = Path.Combine(temp.FullName, "Release v2.1.zip");
+            var releaseLog = Path.Combine(temp.FullName, "Release v2.1-changelog.md");
+            File.WriteAllText(releaseLog, "existing");
+            Reject<IOException>(() => ConfigArchive.Export(root, release, selection.Selected, changelog: log));
+            Check(!File.Exists(release) && File.ReadAllText(releaseLog) == "existing", "Never replace an existing changelog");
+            File.Delete(releaseLog);
+            var before = new Snapshot();
+            before.Add(reviewedRow.Path, "{Keep:5,ApiKey:'secret',Excluded:'omit'}"u8.ToArray());
+            var filtered = new BundleChangelog(new(before, selection.Rows, "old.zip"), new(["Excluded"], []));
+            Check(ConfigArchive.Export(root, release, selection.Selected, changelog: filtered) == ChangelogResult.Saved,
+                "Automatic changelog saved");
+            var report = File.ReadAllText(releaseLog);
+            Check(report.Contains("| `Keep` | `5` | `42` |") && report.Contains("Beta/config.json") &&
+                report.Contains("New config") && !report.Contains("secret") && !report.Contains("omit"),
+                "Final values, new files, masking and exclusions");
+            var invalidZip = new Snapshot();
+            invalidZip.Add(reviewedRow.Path, "broken"u8.ToArray());
+            var invalidLog = new BundleChangelog(new(invalidZip, selection.Rows, "bad.zip"), ExportExclusions.Empty);
+            var partial = Path.Combine(temp.FullName, "partial.zip");
+            Check(ConfigArchive.Export(root, partial, selection.Selected, changelog: invalidLog) == ChangelogResult.Unreadable &&
+                Read(partial).Count == 2 && !File.Exists(BundleChangelog.PathFor(partial)), "Keep ZIP on unreadable reference");
             var prior = File.ReadAllBytes(bundle);
             Reject<IOException>(() => ConfigArchive.Backup(root, bundle, scan));
             Check(File.ReadAllBytes(bundle).SequenceEqual(prior), "No overwrite");

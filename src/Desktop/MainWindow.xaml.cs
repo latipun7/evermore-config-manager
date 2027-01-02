@@ -134,7 +134,7 @@ public sealed partial class MainWindow : Window
         selection.Update(active, items, previousBundle?.Snapshot);
         if (previousBundle != null)
         {
-            previousBundle = new PreviousBundle(previousBundle.Snapshot, selection.Rows);
+            previousBundle = new PreviousBundle(previousBundle.Snapshot, selection.Rows, previousBundle.Name);
             ArchiveStatus.Text = "Scan updated. Check changed configs again.";
         }
         foreach (var row in selection.Rows)
@@ -320,7 +320,8 @@ public sealed partial class MainWindow : Window
         var scan = items;
         var selected = selection.Selected.ToArray();
         if (bundle && ReviewBlocked) return;
-        var reviews = bundle && previousBundle != null ? selection.Rows.Where(r => r.Selected)
+        var reference = bundle ? previousBundle : null;
+        var reviews = reference != null ? selection.Rows.Where(r => r.Selected)
             .ToDictionary(r => r.Config!, r => r.Review!) : null;
         bool requireReview = RequireReview.IsChecked == true;
         var count = bundle ? selected.Length : scan.Count(item => item.Status != ConfigStatus.Invalid);
@@ -331,22 +332,31 @@ public sealed partial class MainWindow : Window
         try
         {
             var destination = await ChooseOutput(bundle ? "Export bundle ZIP" : "Private backup",
-                warning, bundle ? OutputName.Bundle : OutputName.Backup);
+                warning, bundle ? OutputName.Bundle : OutputName.Backup, reference != null);
             if (destination == null) return;
             ArchiveStatus.Text = "Creating ZIP…";
-            await Task.Run(() =>
+            var result = await Task.Run(() =>
             {
                 if (bundle)
                 {
                     var current = ExportRules.Load(RulePath);
                     if (!current.Keys.SequenceEqual(appliedRules.Keys) || !current.Values.SequenceEqual(appliedRules.Values))
                         throw new InvalidOperationException("Export rules changed.");
-                    ConfigArchive.Export(root, destination, selected, reviews, requireReview);
+                    var log = reference == null ? null : new BundleChangelog(reference, current.Compile());
+                    return ConfigArchive.Export(root, destination, selected, reviews, requireReview, log);
                 }
-                else ConfigArchive.Backup(root, destination, scan);
+                ConfigArchive.Backup(root, destination, scan);
+                return ChangelogResult.NotRequested;
             });
             ArchiveStatus.Text = bundle ? "Review the ZIP before sharing." : "Private backup contains original values.";
-            ShowOutput(bundle ? ExportLink : ArchiveLink, destination, $"Saved {count} configs");
+            var message = result switch
+            {
+                ChangelogResult.Saved => $"Review both files before sharing. Changelog saved as {Path.GetFileName(BundleChangelog.PathFor(destination))}\n",
+                ChangelogResult.Unreadable => "ZIP saved without a changelog. A configuration could not be compared.\n",
+                ChangelogResult.WriteFailed => "ZIP saved without a changelog. Check folder access or use ZIP vs ZIP in Compare.\n",
+                _ => ""
+            };
+            ShowOutput(bundle ? ExportLink : ArchiveLink, destination, $"{message}Saved {count} configs");
         }
         catch (InvalidOperationException)
         {

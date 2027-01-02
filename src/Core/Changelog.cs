@@ -79,7 +79,8 @@ public static class Changelog
     public static string Markdown(string baseline, IEnumerable<ModChange> rows, IEnumerable<ModConfig> selected)
         => Markdown(baseline, null, rows, selected.Where(i => i.Eligible).Select(i => i.Path));
 
-    public static string Markdown(string baseline, string? current, IEnumerable<ModChange> rows, IEnumerable<string> selectedPaths)
+    public static string Markdown(string baseline, string? current, IEnumerable<ModChange> rows, IEnumerable<string> selectedPaths,
+        bool fullBundle = false)
     {
         var paths = selectedPaths.ToHashSet(StringComparer.OrdinalIgnoreCase);
         var included = rows.Where(row => paths.Contains(row.Path) && (row.IsNew || row.IsRemoved || row.Settings.Count > 0))
@@ -87,7 +88,8 @@ public static class Changelog
         var text = new StringBuilder("# Evermore configuration changes").AppendLine().AppendLine()
             .AppendLine($"**Before** {Audit.Cell(Path.GetFileName(baseline))}  ").AppendLine(current == null ? "**After** Active mods" : $"**After** {Audit.Cell(Path.GetFileName(current))}")
             .AppendLine().AppendLine($"{included.Length} mods, {included.Sum(r => r.Settings.Count)} changed settings, {included.Count(r => r.IsNew)} new configs, {included.Count(r => r.IsRemoved)} removed.")
-            .AppendLine("Only checked configs are included. Masked values may hide changes.");
+            .AppendLine(fullBundle ? "Compared complete bundles. Masked values may hide changes."
+                : "Only checked configs are included. Masked values may hide changes.");
         foreach (var row in included)
         {
             text.AppendLine().AppendLine($"## {Audit.Cell(row.Name)}").AppendLine().AppendLine(Audit.Cell(row.Id));

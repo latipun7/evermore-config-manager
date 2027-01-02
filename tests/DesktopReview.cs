@@ -22,7 +22,7 @@ public sealed partial class MainWindow
                     "{Speed:2}"u8.ToArray(), new Dictionary<string, Core.Decision>());
             }).ToArray();
             BindScan();
-            previousBundle = new(snapshot, selection.Rows);
+            previousBundle = new(snapshot, selection.Rows, "previous.zip");
             selection.ApplyPrevious(previousBundle, true);
             RefreshList();
             ReviewNext(NextPending, args);
@@ -83,6 +83,13 @@ public sealed partial class MainWindow
                 if (pair) archiveRows.LoadComparison(comparison);
                 PresentComparison("previous.zip", pair ? "current.zip" : null);
                 SetVisible(true);
+                if (!pair)
+                {
+                    Nav.SelectedItem = ExportLink;
+                    if (previousBundle != null || selection.Selected.Count() != 2 || !ExportButton.IsEnabled)
+                        throw new Exception("Compare should share active checks without setting an Export reference.");
+                    Nav.SelectedItem = CompareLink;
+                }
                 Search.Text = "Alpha";
                 ChangedFilter.IsChecked = true;
                 FilterComparison(ChangedFilter, args);

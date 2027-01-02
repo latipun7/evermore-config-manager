@@ -60,9 +60,11 @@ public sealed class PreviousBundle
 {
     private readonly HashSet<string> paths;
     public Snapshot Snapshot { get; }
+    public string Name { get; }
 
-    public PreviousBundle(Snapshot snapshot, IReadOnlyList<BundleRow> rows)
+    public PreviousBundle(Snapshot snapshot, IReadOnlyList<BundleRow> rows, string name)
     {
+        Name = Path.GetFileName(name);
         Snapshot = snapshot;
         paths = snapshot.Documents.Keys.ToHashSet(StringComparer.OrdinalIgnoreCase);
         var matched = rows.Where(Contains).ToArray();
