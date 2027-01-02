@@ -30,8 +30,9 @@ project reference to WinUI.
 ## Application lifecycle
 
 [App.xaml.cs](../src/Desktop/App.xaml.cs) handles CLI arguments before opening
-a window. `--detect` prints detected and active Mods paths and the file count.
-`--audit` invokes `ZipAuditCommand`. Neither path runs desktop data migration.
+a window. `--help` prints usage to standard output without scanning for mods.
+`--detect` prints detected and active Mods paths and the file count.
+`--audit` invokes `ZipAuditCommand`. All three skip desktop data migration.
 
 Normal startup calls `AppStorage.Migrate` before reading preferences. A migration
 I/O or access error opens a diagnostic window instead of loading potentially

@@ -12,6 +12,29 @@ public partial class App : Application
     protected override void OnLaunched(LaunchActivatedEventArgs args)
     {
         var arguments = Environment.GetCommandLineArgs()[1..];
+        if (arguments is ["--help"])
+        {
+            Console.WriteLine($"""
+                Evermore Config Manager
+                Usage: Evermore.ConfigManager.exe [command]
+                Run without a command to open the desktop app.
+
+                  --help
+                    Show this help and exit.
+                  --detect
+                    Print the detected Steam Mods path, active Mods path and config count.
+                  {ZipAuditCommand.ArchiveUsage}
+                    Compare two ZIPs and write a Markdown report.
+                  {ZipAuditCommand.LiveUsage}
+                    Check a Mods folder against the current ZIP. An optional previous
+                    ZIP helps identify configs left over from an earlier release.
+
+                Quote paths containing spaces. Choose a new report filename.
+                Audit reports list paths, statuses and changed keys without raw values.
+                Exit codes: 0 success (including differences), 1 failure, 2 invalid audit usage.
+                """);
+            Environment.Exit(0);
+        }
         if (arguments is ["--detect"])
         {
             try

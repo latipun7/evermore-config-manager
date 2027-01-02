@@ -6,7 +6,7 @@ Evermore works with any Stardew Valley Mods folder.
 
 ![Home with the detected folder, scan counts and quick actions](docs/images/home.png)
 
-[Installation](#installation) · [Edit](#browse-and-edit) · [Compare](#compare-configurations) · [Update a collection](#update-a-collection) · [Recovery](#restore-and-recovery) · [Development](#development)
+[Installation](#installation) · [Edit](#browse-and-edit) · [Compare](#compare-configurations) · [Update a collection](#update-a-collection) · [Recovery](#restore-and-recovery) · [CLI](#command-line-tools-advanced) · [Development](#development)
 
 ## Features
 
@@ -235,33 +235,49 @@ Restore ZIP** to recover an edit. On desktop startup the app moves settings
 and backups from the previous versioned folder. It preserves displaced root
 preferences as uniquely named `.bak` files. Keep this directory private.
 
-## Command-line reference
+## Command-line tools (advanced)
 
-From the repository root after a Debug build, run these PowerShell examples.
-Use fresh report names and replace sample paths with your own.
+Open PowerShell in the extracted portable app folder. No SDK or source
+checkout is needed. Pipe output to `Out-Host` so PowerShell waits for the
+desktop executable to finish before you check `$LASTEXITCODE`.
 
 ```powershell
-$app = 'src/Desktop/bin/Debug/net10.0-windows10.0.22621.0/win-x64/Evermore.ConfigManager.exe'
-& $app --detect | Out-Host
-dotnet run --project src/Desktop --no-build -- --audit current.zip "D:\Games\Stardew Valley\Mods" live.md
-dotnet run --project src/Desktop --no-build -- --audit current.zip "D:\Games\Stardew Valley\Mods" history.md previous.zip
+.\Evermore.ConfigManager.exe --help | Out-Host
+.\Evermore.ConfigManager.exe --detect | Out-Host
 ```
 
-Detection prints the Steam path, active path and discovered config count.
-An empty path means no match. Live audit uses the explicit directory.
+`--help` prints the available commands and exits. `--detect` prints the
+detected Steam Mods path, active Mods path and discovered config count.
+An empty path means no match.
+
+Use **Compare** in the desktop app to inspect setting values and save a
+changelog. Use `--audit` for a Markdown report of file paths, statuses and
+changed JSON pointers without raw setting values. Replace the sample paths
+below with your own and choose a new report filename for each run.
+
+### Check installed mods against a bundle
+
+```powershell
+.\Evermore.ConfigManager.exe --audit current.zip "D:\Games\Stardew Valley\Mods" live.md | Out-Host
+.\Evermore.ConfigManager.exe --audit current.zip "D:\Games\Stardew Valley\Mods" history.md previous.zip | Out-Host
+```
+
+Live audit uses the explicit directory.
 It stops at each manifest, skips dot folders, SMAPI directories and linked
 directories, and reads linked config files. No game files are changed.
 Missing paths may belong to optional mods. Unmanaged means absent from the
 current ZIP. A legacy candidate also appeared in the previous ZIP and
 may have been regenerated. Never delete a file based on that label alone.
 
+### Compare two bundles
+
 ```powershell
-dotnet run --project src/Desktop --no-build -- --audit before.zip after.zip report.md
+.\Evermore.ConfigManager.exe --audit before.zip after.zip report.md | Out-Host
 $LASTEXITCODE
 ```
 
-Use a fresh report name. Each ZIP should contain paths such as
-`ModFolder/config.json`. Both archives are read in place. Exit code 0
+Each ZIP should contain paths such as `ModFolder/config.json`. Both archives
+are read in place. For either audit mode, exit code 0
 means the report was created, even when differences exist. Code 1 means
 the audit failed and code 2 indicates incorrect audit arguments.
 The report lists paths, statuses and changed JSON pointers. Inspect

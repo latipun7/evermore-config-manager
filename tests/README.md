@@ -50,7 +50,7 @@ dialog accent buttons, neutral Discard, an About link and a checked radio.
 | Suite | Regression checks |
 | --- | --- |
 | Smoke/CharacterTests.cs | Printable and escaped text, all ASCII characters, Unicode, keys, editor formatting, actual file writes, ZIP export, audit and both changelog sources |
-| Smoke/AuditTests.cs | ZIP and live discovery, unsafe inputs, report privacy, optional desktop CLI |
+| Smoke/AuditTests.cs | ZIP and live discovery, unsafe inputs, report privacy, optional desktop CLI help and audits |
 | Smoke/PrivacyTests.cs | Custom key and substring detection, partial review, persistence, reset, ZIP contents, masked comparisons and legacy decisions |
 | Smoke/ArchiveTests.cs | Selection, combined filters, hidden choices, stale inputs, public and private archives |
 | Smoke/RestoreTests.cs | Comparison statuses, masking, backup verification, interrupted writes, recovery, links and edit validation |

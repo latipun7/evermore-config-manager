@@ -4,13 +4,16 @@ namespace Evermore.ConfigManager.Infrastructure;
 
 public sealed class ZipAuditCommand(ISnapshotSource source)
 {
+    public const string ArchiveUsage = "--audit before.zip after.zip report.md";
+    public const string LiveUsage = "--audit current.zip Mods report.md [previous.zip]";
+
     public int Run(string[] args, TextWriter error)
     {
         if (args.Length is not (4 or 5) || args[0] != "--audit" ||
             (args.Length == 5 && !Directory.Exists(args[2])))
         {
-            error.WriteLine("Usage: --audit before.zip after.zip report.md");
-            error.WriteLine("       --audit current.zip Mods report.md [previous.zip]");
+            error.WriteLine($"Usage: {ArchiveUsage}");
+            error.WriteLine($"       {LiveUsage}");
             return 2;
         }
         try

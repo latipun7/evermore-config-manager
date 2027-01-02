@@ -80,6 +80,26 @@ internal static class AuditTests
 
             if (args is ["--desktop", var executable])
             {
+                using var help = Process.Start(new ProcessStartInfo(executable)
+                {
+                    ArgumentList = { "--help" },
+                    UseShellExecute = false,
+                    RedirectStandardOutput = true,
+                    RedirectStandardError = true
+                })!;
+                var outputText = help.StandardOutput.ReadToEndAsync();
+                var errors = help.StandardError.ReadToEndAsync();
+                if (!help.WaitForExit(10000))
+                {
+                    help.CloseMainWindow();
+                    throw new InvalidOperationException("--help should print usage and exit without opening the desktop.");
+                }
+                var usage = outputText.GetAwaiter().GetResult();
+                Check(help.ExitCode == 0 && errors.GetAwaiter().GetResult().Length == 0 &&
+                    usage.Contains("Evermore.ConfigManager.exe") && usage.Contains("--help") &&
+                    usage.Contains("--detect") && usage.Contains("--audit before.zip after.zip report.md") &&
+                    usage.Contains("--audit current.zip Mods report.md [previous.zip]") &&
+                    !usage.Contains("--test-"), "Desktop CLI help");
                 var cliReport = FileIn("desktop report.md");
                 var start = new ProcessStartInfo(executable)
                 {
