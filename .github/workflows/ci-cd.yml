@@ -1,0 +1,130 @@
+name: ⚙️🚀
+
+on:
+  pull_request:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-cd-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref_type != 'tag' }}
+
+env:
+  RestoreLockedMode: 'true'
+
+jobs:
+  code-quality:
+    name: 🔍 Code Quality
+    runs-on: windows-latest
+    steps:
+      - name: 🛎️ Checkout
+        uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+
+      - name: 📦 Setup .NET
+        uses: actions/setup-dotnet@26b0ec14cb23fa6904739307f278c14f94c95bf1 # v5.4.0
+        with:
+          global-json-file: global.json
+          cache: true
+          cache-dependency-path: '**/packages.lock.json'
+
+      - name: 🧪 Test Release Tag Validation
+        run: ./tests/ReleaseTag.ps1
+
+      - name: 🏷️ Validate Release Tag
+        if: github.ref_type == 'tag'
+        run: ./.github/scripts/ReleaseTag.ps1 -Tag $env:GITHUB_REF_NAME
+
+      - name: 📦 Restore Dependencies
+        run: dotnet restore Evermore.ConfigManager.slnx --locked-mode
+
+      - name: 🛠️ Build Solution
+        run: dotnet build Evermore.ConfigManager.slnx --no-restore
+
+      - name: ✅ Run Smoke Tests with Desktop CLI
+        run: dotnet run --project tests/Smoke --no-build -- --desktop src/Desktop/bin/Debug/net10.0-windows10.0.22621.0/win-x64/Evermore.ConfigManager.exe
+
+  build-artifacts:
+    name: ⚙️ Build (Windows x64)
+    needs: [code-quality]
+    runs-on: windows-latest
+    steps:
+      - name: 🛎️ Checkout
+        uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+
+      - name: 📦 Setup .NET
+        uses: actions/setup-dotnet@26b0ec14cb23fa6904739307f278c14f94c95bf1 # v5.4.0
+        with:
+          global-json-file: global.json
+          cache: true
+          cache-dependency-path: '**/packages.lock.json'
+
+      - name: 🛠️ Publish Portable Build
+        run: ./Publish.ps1
+
+      - name: 🔍 Verify Portable Archive
+        run: |
+          $version = ([xml](Get-Content Directory.Build.props -Raw)).Project.PropertyGroup.Version
+          $zip = Get-Item "dist/Evermore-Config-Manager-$version-win-x64.zip"
+          $hash = (Get-FileHash $zip.FullName -Algorithm SHA256).Hash
+          if ((Get-Content "$($zip.FullName).sha256" -Raw).Trim() -cne "$hash  $($zip.Name)") {
+            throw 'Invalid ZIP checksum or filename.'
+          }
+          $folder = Join-Path $env:RUNNER_TEMP ([guid]::NewGuid())
+          Expand-Archive -LiteralPath $zip.FullName -DestinationPath $folder
+          ./tests/Portable.ps1 -Folder $folder
+          dotnet run --project tests/Smoke -- --desktop "$folder/Evermore.ConfigManager.exe"
+
+      - name: ⬆️ Upload Portable Artifact
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: evermore-win-x64
+          path: |
+            dist/*.zip
+            dist/*.zip.sha256
+          if-no-files-found: error
+          retention-days: 5
+
+  release:
+    name: 🚀 Create Draft Release
+    if: github.event_name == 'push' && github.ref_type == 'tag'
+    needs: [build-artifacts]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: 🛎️ Checkout
+        uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: ⬇️ Download Portable Artifact
+        uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+        with:
+          name: evermore-win-x64
+          path: dist
+
+      - name: 🔍 Verify SHA-256 Checksum
+        working-directory: dist
+        run: sha256sum --check --strict "Evermore-Config-Manager-${GITHUB_REF_NAME#v}-win-x64.zip.sha256"
+
+      - name: 📦 Setup mise
+        uses: jdx/mise-action@dad1bfd3df957f44999b559dd69dc1671cb4e9ea # v4.2.1
+
+      - name: 📝 Generate Changelog
+        run: cog changelog --at "$GITHUB_REF_NAME" -t .cog/gh-release.tera > github_changelog.md
+
+      - name: 🗃️ Create Draft Release
+        uses: softprops/action-gh-release@3d0d9888cb7fd7b750713d6e236d1fcb99157228 # v3.0.2
+        with:
+          draft: true
+          body_path: github_changelog.md
+          fail_on_unmatched_files: true
+          files: |
+            dist/*.zip
+            dist/*.zip.sha256

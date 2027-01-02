@@ -290,7 +290,7 @@ Each input allows 10,000 configs, 16,000,000 bytes per config and
 
 ### Build from source
 
-Use a Windows x64 machine with the .NET 10 SDK and access to NuGet.org
+Use a Windows x64 machine with the .NET 10 SDK specified in [global.json](global.json) and access to NuGet.org
 for the first restore. Run these commands from the repository root.
 
 ```powershell
@@ -336,6 +336,26 @@ See [the regression guide](tests/README.md) and [quick start](QUICKSTART.txt).
 Use a three-part release version. The build generates the application
 manifest and versioned quick start guide. Publishing verifies both against
 the executable and creates local artifacts only.
+
+### Prepare a GitHub release
+
+The [CI workflow](.github/workflows/ci-cd.yml) tests pull requests, pushes to
+`main`, manual runs and pushes of `v*` tags. Use **Run workflow** on `main`
+to try the portable build without creating a release. Download the
+`evermore-win-x64` artifact within five days.
+
+1. Set the three-part version in [Directory.Build.props](Directory.Build.props)
+   and merge the change into `main`. Wait for CI to pass.
+2. Tag the tested commit with the exact version prefixed by lowercase `v`.
+   For example, for version 1.0.0 run `git tag -a v1.0.0 -m "v1.0.0"`
+   on that commit, then `git push origin v1.0.0`.
+3. Review the draft GitHub Release, including the Cocogitto notes, ZIP and
+   SHA-256 file. Follow the [portable checks](tests/README.md#portable-package)
+   and verify startup on a clean Windows x64 machine before publishing manually.
+
+CI restores NuGet packages in locked mode. After changing dependencies, run
+`dotnet restore Evermore.ConfigManager.slnx --force-evaluate` and commit
+the updated lock files with the project changes.
 
 ### Contribute
 

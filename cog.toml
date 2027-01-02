@@ -1,0 +1,20 @@
+tag_prefix = "v"
+ignore_merge_commits = true
+
+[commit_types]
+feat = { changelog_title = "✨ Features" }
+fix = { changelog_title = "🐛 Bug Fixes" }
+docs = { changelog_title = "📚 Documentation" }
+refactor = { changelog_title = "♻️ Refactoring" }
+perf = { changelog_title = "⚡ Performance Improvements" }
+build = { changelog_title = "🏗️ Build System" }
+ci = { changelog_title = "👷 Continuous Integration" }
+style = { omit_from_changelog = true }
+test = { omit_from_changelog = true }
+chore = { omit_from_changelog = true }
+
+[changelog]
+template = "remote"
+remote = "github.com"
+owner = "latipun7"
+repository = "evermore-config-manager"

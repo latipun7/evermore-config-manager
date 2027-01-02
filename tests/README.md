@@ -84,6 +84,12 @@ and the generated guide. Portable verification repeats it for the release.
 
 ## Portable package
 
+Run `./tests/ReleaseTag.ps1` to check that only the exact release tag matches
+the project version. The CI packaging job runs [Publish.ps1](../Publish.ps1)
+with `RestoreLockedMode=true`, verifies the checksum and filename, then checks
+the extracted package and runs the desktop CLI suite. Interactive navigation
+and clean Windows startup remain manual checks before publishing the draft.
+
 Run `.\Publish.ps1` from the root. Extract the new ZIP to a fresh folder and
 set `$folder` to that directory. Verify the extracted files, including the XBF
 and application PRI resources required to open the WinUI window.

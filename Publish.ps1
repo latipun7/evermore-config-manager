@@ -11,7 +11,8 @@ try {
         $stem += '-' + (Get-Date -Format 'yyyyMMdd-HHmmssfff')
     }
     $stage = Join-Path $PSScriptRoot ("src\Desktop\bin\Portable\" + [guid]::NewGuid().ToString('N'))
-    dotnet publish $project -c Release -r win-x64 --self-contained true -p:DebugType=None -p:DebugSymbols=false -o $stage
+    # Desktop.csproj sets win-x64. Passing -r also changes the library lock files.
+    dotnet publish $project -c Release --self-contained true -p:DebugType=None -p:DebugSymbols=false -o $stage
     if ($LASTEXITCODE -ne 0) { throw 'Release publish failed.' }
     $notices = New-Item -ItemType Directory -Path (Join-Path $stage 'Notices')
     $assets = Get-Content src/Desktop/obj/project.assets.json -Raw | ConvertFrom-Json
