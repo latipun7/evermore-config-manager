@@ -18,3 +18,7 @@ template = "remote"
 remote = "github.com"
 owner = "latipun7"
 repository = "evermore-config-manager"
+authors = [
+  { signature = "Latipun", username = "latipun7" },
+  { signature = "Latif Sulistyo", username = "latipun7" },
+]

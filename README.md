@@ -344,12 +344,20 @@ The [CI workflow](.github/workflows/ci-cd.yml) tests pull requests, pushes to
 to try the portable build without creating a release. Download the
 `evermore-win-x64` artifact within five days.
 
-1. Set the three-part version in [Directory.Build.props](Directory.Build.props)
+1. Check new Git author names with `python .github/scripts/ReleaseAuthors.py --strict`
+   (Python 3.11+ and full Git history). Add each exact signature and verified
+   GitHub username without the leading `@` to `[changelog].authors` in
+   [cog.toml](cog.toml). For bots or contributors without GitHub accounts,
+   list the exact name on its own line in [plain-authors.txt](.cog/plain-authors.txt).
+   CI warns on pull requests and main, and blocks tagged builds for missing names.
+   The check covers non-merge commits since the latest reachable stable version
+   tag, or all non-merge commits for the first release.
+2. Set the three-part version in [Directory.Build.props](Directory.Build.props)
    and merge the change into `main`. Wait for CI to pass.
-2. Tag the tested commit with the exact version prefixed by lowercase `v`.
+3. Tag the tested commit with the exact version prefixed by lowercase `v`.
    For example, for version 1.0.0 run `git tag -a v1.0.0 -m "v1.0.0"`
    on that commit, then `git push origin v1.0.0`.
-3. Review the draft GitHub Release, including the Cocogitto notes, ZIP and
+4. Review the draft GitHub Release, including the Cocogitto notes, ZIP and
    SHA-256 file. Follow the [portable checks](tests/README.md#portable-package)
    and verify startup on a clean Windows x64 machine before publishing manually.
 

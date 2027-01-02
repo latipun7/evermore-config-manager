@@ -1,4 +1,11 @@
 {% import "macros" as macros -%}
+{% macro entry(commit) -%}
+{{ macros::fullhash(commit=commit) -}}
+{% if commit.breaking_change and commit.body %}
+{% for line in commit.body | trim | split(pat="\n") %}    > {{ line }}
+{% endfor -%}
+{% endif %}
+{% endmacro entry -%}
 ## 📦 Installation
 
 Download the Windows x64 ZIP and extract it into a fresh folder. Run `Evermore.ConfigManager.exe` with the other files in place. The runtimes are included.
@@ -10,11 +17,12 @@ Use the matching `.zip.sha256` file to verify the download.
 {% for value in commits | group_by_type %}
 ## {{ value.0 | upper_first }}
 
-{% for commit in value.1 -%}
-{{ macros::fullhash(commit=commit) -}}
-{% if commit.breaking_change and commit.body %}
-{% for line in commit.body | trim | split(pat="\n") %}    > {{ line }}
+{% for scope, scoped in value.1 | group_by(attribute="scope") -%}
+{% for commit in scoped -%}
+{{ self::entry(commit=commit) -}}
 {% endfor -%}
-{% endif %}
+{% endfor -%}
+{% for commit in value.1 | unscoped -%}
+{{ self::entry(commit=commit) -}}
 {% endfor -%}
 {% endfor %}

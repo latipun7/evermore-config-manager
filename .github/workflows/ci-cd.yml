@@ -24,6 +24,19 @@ jobs:
     steps:
       - name: 🛎️ Checkout
         uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+        with:
+          fetch-depth: 0
+
+      - name: 🧪 Test Release Author Validation
+        run: python tests/ReleaseAuthors.py
+
+      - name: 👥 Check Release Authors
+        run: |
+          if ($env:GITHUB_REF_TYPE -eq 'tag') {
+            python .github/scripts/ReleaseAuthors.py --strict --tag $env:GITHUB_REF_NAME
+          } else {
+            python .github/scripts/ReleaseAuthors.py
+          }
 
       - name: 📦 Setup .NET
         uses: actions/setup-dotnet@26b0ec14cb23fa6904739307f278c14f94c95bf1 # v5.4.0
@@ -115,6 +128,9 @@ jobs:
 
       - name: 📦 Setup mise
         uses: jdx/mise-action@dad1bfd3df957f44999b559dd69dc1671cb4e9ea # v4.2.1
+
+      - name: 🧪 Test Changelog Rendering
+        run: python3 tests/ReleaseAuthors.py --render
 
       - name: 📝 Generate Changelog
         run: cog changelog --at "$GITHUB_REF_NAME" -t .cog/gh-release.tera > github_changelog.md
