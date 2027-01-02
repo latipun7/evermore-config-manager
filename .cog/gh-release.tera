@@ -1,6 +1,11 @@
 {% import "macros" as macros -%}
 {% macro entry(commit) -%}
-{{ macros::fullhash(commit=commit) -}}
+{% set line = macros::fullhash(commit=commit) | trim_end -%}
+{% if line is ending_with(" - renovate[bot]") -%}
+{{ line | trim_end_matches(pat="renovate[bot]") }}[renovate[bot]](https://github.com/apps/renovate)
+{% else -%}
+{{ line }}
+{% endif -%}
 {% if commit.breaking_change and commit.body %}
 {% for line in commit.body | trim | split(pat="\n") %}    > {{ line }}
 {% endfor -%}

@@ -32,7 +32,9 @@ with tempfile.TemporaryDirectory() as folder:
     shutil.copy(root / "cog.toml", config)
     commit("Latipun", "feat(ui): first")
     commit("Latif Sulistyo", "feat: second")
-    commit("renovate[bot]", "build(deps): update")
+    for kind in ("docs", "build", "ci"):
+        commit("renovate[bot]", f"{kind}(deps): internal-only {kind}")
+    commit("renovate[bot]", "fix(deps): update runtime")
     assert validate("--strict").returncode == 0
     commit("New Contributor", "feat(cli): third")
     warning = validate()
@@ -57,5 +59,7 @@ with tempfile.TemporaryDirectory() as folder:
             cwd=repo, encoding="utf-8")
         assert notes.count("@latipun7") == 2, notes
         assert notes.index("(**cli**)") < notes.index("(**ui**)") < notes.index("second")
-        assert "renovate[bot]" in notes and "@renovate" not in notes
+        assert "internal-only" not in notes, notes
+        assert "update runtime - [renovate[bot]](https://github.com/apps/renovate)" in notes, notes
+        assert "@renovate" not in notes
 print("Release author checks passed.")

@@ -86,8 +86,9 @@ and the generated guide. Portable verification repeats it for the release.
 
 Run `python tests/ReleaseAuthors.py` with Python 3.11+ and Git to check author
 warnings, release failures, exceptions and tag ranges in a temporary repository.
-With Cocogitto 7 on PATH, add `--render` to verify mentions, scope grouping
-and unscoped entries against the release template.
+With Cocogitto 7 on PATH, add `--render` to verify mentions, scope grouping,
+unscoped entries and the Renovate app link. Release notes omit `docs`, `build`
+and `ci` commits even when they have a scope.
 
 Run `./tests/ReleaseTag.ps1` to check that only the exact release tag matches
 the project version. The CI packaging job runs [Publish.ps1](../Publish.ps1)
