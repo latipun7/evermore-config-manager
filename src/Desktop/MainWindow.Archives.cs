@@ -128,6 +128,41 @@ public sealed partial class MainWindow
         }
     }
 
+    private void ClearZip(object sender, RoutedEventArgs args)
+    {
+        bool compare = Comparing;
+        Configs.SelectedItem = null;
+        if (compare)
+        {
+            ResetComparison(scanUpdated: false);
+            outputs.Remove(CompareLink);
+            DisplayOutput(CompareLink);
+        }
+        else
+        {
+            previousBundle = null;
+            ReferenceName.Text = "";
+            MembershipFilter.Visibility = ReferenceName.Visibility = Visibility.Collapsed;
+            MembershipFilter.SelectedIndex = 0;
+            RequireReview.IsChecked = true;
+            ArchiveStatus.Text = "Bundles use checked rows and apply exclusions.";
+        }
+        bulkChange = true;
+        try
+        {
+            foreach (var row in selection.Rows)
+            {
+                row.Selected = false;
+                if (compare) row.Comparison = null;
+                else row.Review = null;
+                row.SetDisplay(true, compare);
+            }
+        }
+        finally { bulkChange = false; }
+        Search.Text = "";
+        RefreshList();
+    }
+
     private async void CompareZip(object sender, RoutedEventArgs args)
     {
         try

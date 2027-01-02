@@ -55,7 +55,44 @@ public sealed partial class MainWindow
             await Task.Delay(150);
             if (!ExportButton.IsEnabled || !NextPending.IsEnabled || !selection.Rows[0].Review!.Applied(0))
                 throw new Exception("Completed review should allow export and retain corrections.");
-            Console.WriteLine("Review popup passed.");
+            async Task ClearZip(string id)
+            {
+                if (Root.FindName(id) is not Button button || button.Visibility != Visibility.Visible)
+                    throw new Exception($"Missing active {id}.");
+                var peer = new Microsoft.UI.Xaml.Automation.Peers.ButtonAutomationPeer(button);
+                ((Microsoft.UI.Xaml.Automation.Provider.IInvokeProvider)peer).Invoke();
+                await Task.Delay(150);
+                if (button.Visibility != Visibility.Collapsed || Search.Text != "" || Configs.Items.Count != 2 ||
+                    VisibleSelection != selection || selection.Selected.Any() || Configs.SelectedItem != null)
+                    throw new Exception($"Expected default active list after {id}.");
+            }
+            Nav.SelectedItem = ArchiveLink;
+            if (ClearExportZipButton.Visibility != Visibility.Collapsed || ClearCompareZipButton.Visibility != Visibility.Collapsed)
+                throw new Exception("Backups must not show ZIP reset actions.");
+            Nav.SelectedItem = ExportLink;
+            Search.Text = "Alpha";
+            MembershipFilter.SelectedIndex = 6;
+            await ClearZip("ClearExportZipButton");
+            if (previousBundle != null || selection.Rows.Any(r => r.Review != null) || ExportButton.IsEnabled ||
+                ReviewTools.Visibility != Visibility.Collapsed || MembershipFilter.SelectedIndex != 0)
+                throw new Exception("Export retained reference state.");
+            Nav.SelectedItem = CompareLink;
+            foreach (var pair in new[] { false, true })
+            {
+                comparison = Core.Changelog.Compare(items, snapshot);
+                if (pair) archiveRows.LoadComparison(comparison);
+                PresentComparison("previous.zip", pair ? "current.zip" : null);
+                SetVisible(true);
+                Search.Text = "Alpha";
+                ChangedFilter.IsChecked = true;
+                FilterComparison(ChangedFilter, args);
+                await ClearZip("ClearCompareZipButton");
+                if (baseline != null || currentZip != null || comparison.Any() || archiveRows.Rows.Any() ||
+                    selection.Rows.Any(r => r.Comparison != null) || StatusFilter.IsEnabled || statuses.Length != 0 ||
+                    ChangelogButton.IsEnabled || Diff.ItemsSource != null)
+                    throw new Exception("Compare retained ZIP state.");
+            }
+            Console.WriteLine("Review popup and ZIP resets passed.");
             Environment.Exit(0);
         }
         catch (Exception ex) { Console.Error.WriteLine(ex); Environment.Exit(1); }

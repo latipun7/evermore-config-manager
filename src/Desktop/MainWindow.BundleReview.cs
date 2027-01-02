@@ -11,19 +11,6 @@ public sealed partial class MainWindow
 
     private void ReviewRequirement(object sender, RoutedEventArgs args) => UpdateCount();
 
-    private void ClearReference(object sender, RoutedEventArgs args)
-    {
-        previousBundle = null;
-        foreach (var row in selection.Rows)
-        {
-            row.Review = null;
-            row.SetDisplay(true, false);
-        }
-        MembershipFilter.Visibility = ReferenceName.Visibility = Visibility.Collapsed;
-        ArchiveStatus.Text = "Reference cleared. Current settings will be exported.";
-        RefreshList();
-    }
-
     private async void ApproveRemaining(object sender, RoutedEventArgs args)
     {
         var pending = PendingRows.ToArray();

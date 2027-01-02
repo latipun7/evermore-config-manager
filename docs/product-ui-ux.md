@@ -83,6 +83,12 @@ default to a timestamp and disable confirmation for invalid Windows names.
 Never overwrite an existing file. After saving, offer
 Open file and Open folder with icons for the latest successful result per page.
 
+Show **Clear ZIP** in the Compare or Export toolbar only while that page has
+a ZIP loaded. Return to the unfiltered active list without rescanning. Clear
+search and shared active checkboxes, including hidden rows. Compare drops
+both archive paths, results and status filters. Export drops its reference,
+membership filter, approvals and corrections. Preserve the other page's ZIP.
+
 Configs owns editing and privacy review. Compare is read-only and uses its right
 pane for the selected mod's masked setting diff, with ZIP and current values
 clearly labeled. Explain missing baselines, blocked configs, new files and no

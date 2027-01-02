@@ -87,9 +87,17 @@ public sealed partial class MainWindow : Window
         RefreshList();
     }
 
+    private void UpdateClearZipButtons()
+    {
+        ClearCompareZipButton.Visibility = Comparing && baseline != null ? Visibility.Visible : Visibility.Collapsed;
+        ClearExportZipButton.Visibility = ReferenceEquals(Nav.SelectedItem, ExportLink) && previousBundle != null
+            ? Visibility.Visible : Visibility.Collapsed;
+    }
+
     private void RefreshList()
     {
         if (Configs == null) return;
+        UpdateClearZipButtons();
         var previous = Configs.SelectedItem as BundleRow;
         var visible = VisibleSelection.Filter(Search.Text.Trim(), ComparisonFilter, Membership);
         Configs.ItemsSource = visible;
@@ -99,16 +107,23 @@ public sealed partial class MainWindow : Window
         UpdateCount();
     }
 
-    private void BindScan()
+    private void ResetComparison(bool scanUpdated)
     {
-        CompareStatus.Text = baseline == null ? "Compare a ZIP with active mods, or choose two ZIPs in order: previous, then current." : "Scan updated. Compare again to refresh the changelog.";
+        CompareStatus.Text = scanUpdated && baseline != null ? "Scan updated. Compare again to refresh the changelog."
+            : "Compare a ZIP with active mods, or choose two ZIPs in order: previous, then current.";
         baseline = null;
         StatusFilter.IsEnabled = false;
+        RemovedFilter.Visibility = Visibility.Collapsed;
         currentZip = null;
         archiveRows.LoadComparison([]);
         ResetFilters();
         comparison = [];
         UpdateDiff();
+    }
+
+    private void BindScan()
+    {
+        ResetComparison(scanUpdated: true);
         var results = items.SelectMany(item => item.Findings.Select(f =>
             $"{item.Name} · {f.Path} — {f.Reason} · {DecisionLabel(f)}")).ToArray();
         PrivacySummary.Text = $"Scan results · {results.Length} privacy findings";

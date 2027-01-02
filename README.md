@@ -61,6 +61,10 @@ Archive selections are independent of the active export selection.
 
 Combine status filters such as Changed and New with search. Clear filters to
 show all rows. Select visible and Clear visible leave hidden selections intact.
+Use **Clear ZIP** in either comparison mode to return to active mods without
+rescanning. This clears the comparison, search, status filters and all active
+mod checkboxes, including hidden selections shared with Export.
+
 **Save changelog** includes checked rows (even hidden ones), omitting unchanged
 configs. Removed configs are available in ZIP vs ZIP. Use **Open file** or
 **Open folder** after saving a changelog, backup or bundle.
@@ -116,6 +120,10 @@ For example, start revision 7 with the configs you distributed in revision 6.
    after rescanning.
 5. Save and inspect the new ZIP. For a changelog of the actual release,
    compare the two finished bundles using **ZIP vs ZIP**.
+
+In Export, **Clear ZIP** removes the reference, approvals and export-only
+corrections. It resets search and the ZIP filter and unchecks all active mods,
+including hidden rows. Saved files and local settings stay unchanged.
 
 ![Review changes with a corrected export value and unchanged local settings](docs/images/review-changes.png)
 

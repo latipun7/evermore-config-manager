@@ -248,6 +248,7 @@ public sealed partial class MainWindow
             if (compare) UpdateDiff();
             if (export) UpdateBundlePreview();
         }
+        else UpdateClearZipButtons();
         ArchiveActions.Visibility = ArchiveStatus.Visibility = Show(backup || export);
         ExportButton.Visibility = Show(export);
         SelectZipButton.Visibility = Show(export);
