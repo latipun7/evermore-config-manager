@@ -114,7 +114,7 @@ jobs:
         run: sha256sum --check --strict "Evermore-Config-Manager-${GITHUB_REF_NAME#v}-win-x64.zip.sha256"
 
       - name: 📦 Setup mise
-        uses: jdx/mise-action@dad1bfd3df957f44999b559dd69dc1671cb4e9ea # v4.2.1
+        uses: jdx/mise-action@bc30249b41c81d3b2b854c6d75811b645312ae9f # v5.9.1
 
       - name: 📝 Generate Changelog
         run: cog changelog --at "$GITHUB_REF_NAME" -t .cog/gh-release.tera > github_changelog.md
