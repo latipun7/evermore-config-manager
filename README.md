@@ -65,6 +65,12 @@ show all rows. Select visible and Clear visible leave hidden selections intact.
 configs. Removed configs are available in ZIP vs ZIP. Use **Open file** or
 **Open folder** after saving a changelog, backup or bundle.
 
+For all three actions, leave **File name (optional)** blank for a timestamped
+name or enter a custom name such as `Release v1.2`. Check the **Save as**
+preview, then click **Choose destination** to select a folder. Evermore adds
+`.md` for changelogs or `.zip` for archives if missing. It never replaces an
+existing file.
+
 Both sides mask flagged properties, including values approved for export. Changes between masked
 values can disappear. Other values are visible, so inspect before sharing.
 Recompare after rescanning, changing folders or reviewing keys.
@@ -83,9 +89,8 @@ its preview and check its box to include it. **Select visible** and **Clear
 visible** affect eligible matches only. Check the hidden selection count.
 A rescan retains eligible selections by relative path within the same folder.
 
-Confirm the action and choose a destination folder. Evermore uses a
-timestamped filename starting with `Evermore-Private` or `Evermore-Configs`.
-It keeps the original relative paths, checks the source configs and manifests
+Default ZIP names start with `Evermore-Private` or `Evermore-Configs`.
+Evermore keeps the original relative paths, checks the source configs and manifests
 against the scan before publishing the ZIP, and refuses to overwrite an
 existing file. If inputs change, rescan and review the selection again.
 Test bundles in a separate profile because missing keys may revert to defaults.

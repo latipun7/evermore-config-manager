@@ -312,18 +312,12 @@ public sealed partial class MainWindow : Window
         var warning = bundle
             ? $"{SelectionCount.Text}. {BundleSummary.Text}. Excluded keys will be removed. Included values may still be private. Check the ZIP before sharing."
             : $"Back up all {count} readable valid configs, including unchecked and sensitive values. Keep this ZIP private.";
-        if (await Ask(bundle ? "Export bundle ZIP" : "Private backup", warning, "Choose destination", "")
-            != ContentDialogResult.Primary) return;
         Workspace.IsEnabled = false;
         try
         {
-            var picker = new FolderPicker();
-            WinRT.Interop.InitializeWithWindow.Initialize(picker, WinRT.Interop.WindowNative.GetWindowHandle(this));
-            picker.FileTypeFilter.Add("*");
-            var folder = await picker.PickSingleFolderAsync();
-            if (folder == null) return;
-            var prefix = bundle ? "Evermore-Configs" : "Evermore-Private";
-            var destination = Path.Combine(folder.Path, $"{prefix}-{DateTime.Now:yyyyMMdd-HHmmssfff}.zip");
+            var destination = await ChooseOutput(bundle ? "Export bundle ZIP" : "Private backup",
+                warning, bundle ? OutputName.Bundle : OutputName.Backup);
+            if (destination == null) return;
             ArchiveStatus.Text = "Creating ZIP…";
             await Task.Run(() =>
             {

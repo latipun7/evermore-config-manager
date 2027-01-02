@@ -77,7 +77,10 @@ and a neutral Discard. Recheck the file and verify a backup before writing.
 **Implemented.** Compare offers ZIP vs active mods and ZIP vs ZIP. Pick the previous ZIP first,
 then the current ZIP. Use relative config paths and isolated archive selections.
 Apply masking and exclusions to both sides. Keep JSON quotes readable in
-Markdown. After saving a changelog, private backup or public bundle, offer
+Markdown. For changelogs, private backups and public bundles, preview the
+final filename before folder selection. Allow an optional name per save,
+default to a timestamp and disable confirmation for invalid Windows names.
+Never overwrite an existing file. After saving, offer
 Open file and Open folder with icons for the latest successful result per page.
 
 Configs owns editing and privacy review. Compare is read-only and uses its right

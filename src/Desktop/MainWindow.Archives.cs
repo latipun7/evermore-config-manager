@@ -203,6 +203,39 @@ public sealed partial class MainWindow
             "\nCheck rows to save a changelog. Masked values can hide changes.";
     }
 
+    private async Task<string?> ChooseOutput(string title, string warning, OutputName format)
+    {
+        var time = DateTime.Now;
+        var input = new TextBox { Header = "File name (optional)", PlaceholderText = "Use timestamp" };
+        var preview = new TextBlock { TextWrapping = TextWrapping.Wrap };
+        var content = new StackPanel { Spacing = 10 };
+        content.Children.Add(new TextBlock { Text = warning, TextWrapping = TextWrapping.Wrap });
+        content.Children.Add(input);
+        content.Children.Add(preview);
+        var dialog = new ContentDialog
+        {
+            Title = title, Content = content, PrimaryButtonText = "Choose destination",
+            CloseButtonText = "Cancel", DefaultButton = ContentDialogButton.Close
+        };
+        void UpdatePreview()
+        {
+            var name = format.Resolve(input.Text, time);
+            dialog.IsPrimaryButtonEnabled = name != null;
+            preview.Text = name == null ? "Enter a valid Windows file name without a folder path." : $"Save as {name}";
+        }
+        input.TextChanged += (_, _) => UpdatePreview();
+        UpdatePreview();
+        if (await ShowDialog(dialog) != ContentDialogResult.Primary) return null;
+        var picker = new FolderPicker();
+        WinRT.Interop.InitializeWithWindow.Initialize(picker, WinRT.Interop.WindowNative.GetWindowHandle(this));
+        picker.FileTypeFilter.Add("*");
+        if (await picker.PickSingleFolderAsync() is not { } folder) return null;
+        var path = Path.Combine(folder.Path, format.Resolve(input.Text, time)!);
+        if (!File.Exists(path) && !Directory.Exists(path)) return path;
+        await Ask("Name already in use", "Choose another file name or destination folder.", "OK", "");
+        return null;
+    }
+
     private async void SaveChangelog(object sender, RoutedEventArgs args)
     {
         if (baseline is not { } path) return;
@@ -211,11 +244,8 @@ public sealed partial class MainWindow
         Workspace.IsEnabled = false;
         try
         {
-            var picker = new FolderPicker();
-            WinRT.Interop.InitializeWithWindow.Initialize(picker, WinRT.Interop.WindowNative.GetWindowHandle(this));
-            picker.FileTypeFilter.Add("*");
-            if (await picker.PickSingleFolderAsync() is not { } folder) return;
-            var file = Path.Combine(folder.Path, $"Evermore-changes-{DateTime.Now:yyyyMMdd-HHmmssfff}.md");
+            var file = await ChooseOutput("Save changelog", "Save checked changes as Markdown. Review before sharing.", OutputName.Changelog);
+            if (file == null) return;
             await Task.Run(() =>
             {
                 var text = Changelog.Markdown(path, currentZip, comparison, selected);

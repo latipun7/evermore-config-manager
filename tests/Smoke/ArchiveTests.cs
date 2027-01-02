@@ -32,12 +32,22 @@ internal static class ArchiveTests
 
     public static void Run()
     {
+        var time = new DateTime(2027, 1, 2, 14, 30, 25, 123);
+        Check(OutputName.Bundle.Resolve("", time) == "Evermore-Configs-20270102-143025123.zip" &&
+              OutputName.Backup.Resolve(" ", time) == "Evermore-Private-20270102-143025123.zip" &&
+              OutputName.Changelog.Resolve("", time) == "Evermore-changes-20270102-143025123.md", "Timestamp defaults");
+        Check(OutputName.Bundle.Resolve(" Release v1.2 ", time) == "Release v1.2.zip" &&
+              OutputName.Backup.Resolve("Local.ZIP", time) == "Local.zip" &&
+              OutputName.Changelog.Resolve("Changes.md", time) == "Changes.md", "Custom output names");
+        foreach (var invalid in new[] { "../escape", @"dir\file", "C:other", ".", ".zip", "NUL.txt", "COM1", "bad?", "end.", new string('x', 252) })
+            Check(OutputName.Bundle.Resolve(invalid, time) == null, $"Invalid output name: {invalid}");
+
         var temp = Directory.CreateTempSubdirectory("Evermore archives ");
         try
         {
             var root = Path.Combine(temp.FullName, "Mods");
-            var backup = Path.Combine(temp.FullName, "backup.zip");
-            var bundle = Path.Combine(temp.FullName, "bundle.zip");
+            var backup = Path.Combine(temp.FullName, OutputName.Backup.Resolve("backup", time)!);
+            var bundle = Path.Combine(temp.FullName, OutputName.Bundle.Resolve("bundle.zip", time)!);
             var failed = Path.Combine(temp.FullName, "failed.zip");
             string Add(string folder, string id, string content)
             {

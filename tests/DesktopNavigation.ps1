@@ -58,7 +58,13 @@ try {
     Test-EvermorePage 'ExportLink' @('ExportButton','BundleSummary','Search','SelectZipButton') @('EditButton','PairButton','BackupButton','MembershipFilter','RequireReview','NextPending')
     Test-EvermorePage 'ArchiveLink' @('BackupButton','RestoreButton') @('ExportButton','Search')
     Test-EvermorePage 'PreferencesLink' @('ThemeChoice','SystemAccent','PrivateKeys','PrivateValues','ManageDecisionsButton') @('EditButton')
-    (Wait-EvermoreControl 'ManageDecisionsButton').GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke()
+    $manage = Wait-EvermoreControl 'ManageDecisionsButton'
+    $timeout = [DateTime]::UtcNow.AddSeconds(30)
+    while (!$manage.Current.IsEnabled) {
+        if ([DateTime]::UtcNow -gt $timeout) { throw "Manage review decisions remained disabled." }
+        Start-Sleep -Milliseconds 150
+    }
+    $manage.GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke()
     $close = Wait-EvermoreControl 'CloseButton'
     if ($close.Current.Name -ne 'Close') { throw "Unexpected review dialog." }
     $close.GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke()
